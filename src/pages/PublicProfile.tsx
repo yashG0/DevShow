@@ -411,7 +411,7 @@ export function PublicProfile() {
           style={{ backgroundColor: "var(--accent)" }}
         />
 
-        <div className="relative grid gap-7 lg:grid-cols-[1.08fr_0.92fr] lg:items-start lg:gap-10">
+        <div className="relative grid gap-7 lg:grid-cols-[1.08fr_0.92fr] lg:items-center lg:gap-10">
           {/* Left: Identity + primary actions */}
           <div className="min-w-0">
             <div className="flex items-center gap-4 sm:items-start sm:gap-5">
@@ -426,7 +426,7 @@ export function PublicProfile() {
               </div>
 
               <div className="min-w-0">
-                <h1 className="landing-editorial-heading truncate text-[1.95rem] leading-[1.1] tracking-[-0.025em] text-[var(--text-primary)] sm:text-[2.65rem]">
+                <h1 className="truncate text-[1.95rem] font-semibold leading-[1.1] tracking-[-0.035em] text-[var(--text-primary)] sm:text-[2.6rem]">
                   {profile.display_name}
                 </h1>
 
@@ -534,13 +534,15 @@ export function PublicProfile() {
               <div>
                 <p
                   className={[
-                    "whitespace-pre-line text-[14.5px] leading-6 text-[var(--text-secondary)]",
+                    "text-[14.5px] leading-6 text-[var(--text-secondary)]",
                     hasBioOverflow && !bioExpanded
-                      ? "line-clamp-4 sm:line-clamp-5"
-                      : "",
+                      ? "line-clamp-4"
+                      : "whitespace-pre-line",
                   ].join(" ")}
                 >
-                  {profile.bio}
+                  {hasBioOverflow && !bioExpanded
+                    ? profile.bio.replace(/\s+/g, " ").trim()
+                    : profile.bio}
                 </p>
                 {hasBioOverflow && (
                   <button
@@ -617,7 +619,7 @@ export function PublicProfile() {
       <section id="profile-projects" className="scroll-mt-20 pt-10 sm:pt-12">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 className="landing-editorial-heading text-2xl tracking-[-0.02em] text-[var(--text-primary)] sm:text-[2rem]">
+            <h2 className="text-2xl font-semibold tracking-[-0.03em] text-[var(--text-primary)] sm:text-[1.85rem]">
               Selected work
             </h2>
             <p className="mt-1 text-sm text-[var(--text-muted)]">
