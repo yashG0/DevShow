@@ -50,9 +50,10 @@ export function Home() {
     <main className="landing-editorial min-h-[calc(100vh-3.5rem)]">
       {/* Hero */}
       <section className="mx-auto max-w-5xl px-4 pb-12 pt-9 sm:px-8 sm:pb-20 sm:pt-20 lg:pt-24">
-        <header className="max-w-4xl">
-          <h1 className="landing-editorial-heading text-balance text-[2rem] leading-[1.12] tracking-[-0.025em] sm:text-[3.1rem] lg:text-[3.5rem]">
-            One link for your projects: screenshots, write-ups, demo and code.
+        <header className="max-w-5xl">
+          <h1 className="landing-editorial-heading text-balance text-[2rem] leading-[1.12] tracking-[-0.025em] sm:text-[3rem] lg:text-[3.35rem]">
+            One link for your projects: screenshots,{" "}
+            <span className="whitespace-nowrap">write-ups</span>, demo and code.
           </h1>
 
           <p className="mt-4 max-w-2xl text-pretty text-[15px] leading-6 text-[var(--ed-secondary)] sm:mt-6 sm:text-[1.0625rem] sm:leading-7">
