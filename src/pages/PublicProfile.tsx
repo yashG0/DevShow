@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowUpRight,
   Check,
@@ -6,13 +6,10 @@ import {
   Copy,
   ExternalLink,
   Eye,
-  Globe,
   LayoutGrid,
-  Link2,
   List,
   Pencil,
   Share2,
-  Sparkles,
   X,
 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -172,7 +169,6 @@ export function PublicProfile() {
     });
   }, [profile, loading, username]);
 
-  // Close quick-preview modal on Escape and lock body scroll while open.
   useEffect(() => {
     if (!previewProject) return;
 
@@ -192,7 +188,7 @@ export function PublicProfile() {
     };
   }, [previewProject]);
 
-  // Aggregate unique tech tags case-insensitively across real projects.
+  // Unique tech tags aggregated case-insensitively across real projects.
   const techStats = useMemo(() => {
     if (!profile) return [];
     const counts = new Map<string, { label: string; count: number }>();
@@ -280,7 +276,6 @@ export function PublicProfile() {
         });
         return;
       } catch {
-        // User cancelled share or share failed — fall through silently.
         return;
       }
     }
@@ -301,19 +296,12 @@ export function PublicProfile() {
     }
   }
 
-  function handleSelectTechFromHero(techKey: string) {
-    setSelectedTech((current) => (current === techKey ? "all" : techKey));
-    document
-      .getElementById("profile-projects")
-      ?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-
   if (loading) {
     return (
       <main
         role="status"
         aria-live="polite"
-        className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8"
+        className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-14 lg:px-8"
       >
         <span className="sr-only">Loading developer profile...</span>
 
@@ -323,27 +311,26 @@ export function PublicProfile() {
           </div>
         )}
 
-        <div className="grid gap-6 border-b border-[var(--border)] pb-10 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
-          <div className="flex items-start gap-4">
-            <Skeleton className="h-16 w-16 shrink-0 rounded-2xl sm:h-20 sm:w-20" />
-            <div className="min-w-0 flex-1 space-y-3">
-              <Skeleton className="h-9 w-56 max-w-full" />
-              <Skeleton className="h-4 w-28" />
-              <div className="flex gap-2 pt-2">
-                <Skeleton className="h-9 w-24" />
-                <Skeleton className="h-9 w-24" />
-              </div>
+        <div className="border-b border-[var(--border)] pb-10">
+          <div className="flex items-center gap-4">
+            <Skeleton className="h-14 w-14 shrink-0 rounded-full sm:h-16 sm:w-16" />
+            <div className="space-y-2.5">
+              <Skeleton className="h-7 w-48" />
+              <Skeleton className="h-4 w-24" />
             </div>
           </div>
-          <Skeleton className="h-40 w-full rounded-[var(--radius-xl)]" />
+          <div className="mt-6 space-y-2.5">
+            <Skeleton className="h-4 w-full max-w-2xl" />
+            <Skeleton className="h-4 w-4/5 max-w-xl" />
+          </div>
         </div>
 
         <div className="pt-10">
-          <Skeleton className="h-7 w-40" />
-          <div className="mt-6 grid gap-5 sm:grid-cols-2">
-            <Skeleton className="aspect-[16/9] w-full rounded-[var(--radius-xl)] sm:col-span-2 sm:aspect-[21/9]" />
-            <Skeleton className="h-72 w-full rounded-[var(--radius-xl)]" />
-            <Skeleton className="h-72 w-full rounded-[var(--radius-xl)]" />
+          <Skeleton className="h-6 w-32" />
+          <div className="mt-6 grid gap-6 sm:grid-cols-2">
+            <Skeleton className="aspect-[16/9] w-full rounded-[var(--radius-lg)] sm:col-span-2 sm:aspect-[21/9]" />
+            <Skeleton className="aspect-[16/10] w-full rounded-[var(--radius-lg)]" />
+            <Skeleton className="aspect-[16/10] w-full rounded-[var(--radius-lg)]" />
           </div>
         </div>
       </main>
@@ -353,14 +340,12 @@ export function PublicProfile() {
   if (!profile) {
     return (
       <main className="mx-auto max-w-4xl px-5 py-16 sm:px-6 lg:px-8">
-        <div className="rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface)] px-6 py-14 text-center">
-          <p className="font-mono text-xs uppercase tracking-[0.14em] text-[var(--text-muted)]">
-            404
-          </p>
+        <div className="py-12">
+          <p className="font-mono text-xs text-[var(--text-muted)]">404</p>
           <h1 className="mt-2 text-2xl font-semibold text-[var(--text-primary)]">
             Developer profile not found
           </h1>
-          <p className="mx-auto mt-2 max-w-md text-sm text-[var(--text-secondary)]">
+          <p className="mt-2 max-w-md text-sm text-[var(--text-secondary)]">
             {error || `We couldn't find a profile for @${username}.`}
           </p>
           <div className="mt-6">
@@ -374,14 +359,15 @@ export function PublicProfile() {
   }
 
   const isOwner = user?.username === profile.username;
-  const hasBioOverflow = (profile.bio?.length ?? 0) > 210;
   const canNativeShare =
     typeof navigator !== "undefined" && typeof navigator.share === "function";
-  const topTech = techStats.slice(0, 6);
-  const filterChips = techStats.slice(0, 8);
+  const hasLongBioOnMobile = (profile.bio?.length ?? 0) > 220;
 
-  // Use a dramatic full-width spotlight card for the first project when there is
-  // an odd count (1, 3, 5…) in default grid view so there is never an orphan hole.
+  // Keep only the top 5 meaningful tech tags as calm underline filters.
+  const filterChips = techStats.slice(0, 5);
+
+  // For odd project counts (1, 3, 5…), make the first project full-width so no
+  // lonely half-empty row ever appears on desktop.
   const useSpotlight =
     viewMode === "grid" &&
     filteredProjects.length > 0 &&
@@ -393,280 +379,204 @@ export function PublicProfile() {
     : filteredProjects;
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10 lg:px-8 lg:py-12">
-      {/* Modern editorial profile hero */}
-      <header className="relative overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface)]/65 p-5 sm:p-8 lg:p-10">
-        {/* Subtle restrained top glow anchored to the active theme accent */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-px opacity-80"
-          style={{
-            background:
-              "linear-gradient(90deg, transparent, var(--accent), transparent)",
-          }}
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full opacity-[0.07] blur-3xl"
-          style={{ backgroundColor: "var(--accent)" }}
-        />
+    <main className="mx-auto max-w-5xl px-4 py-7 sm:px-6 sm:py-12 lg:px-8 lg:py-16">
+      {/* Identity — directly on the page canvas, no boxes inside boxes */}
+      <header className="border-b border-[var(--border)] pb-8 sm:pb-12">
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex items-center gap-4">
+            <Avatar
+              name={profile.display_name}
+              src={profile.avatar_path}
+              size="lg"
+              rounded="full"
+              className="!h-14 !w-14 !text-base sm:!h-16 sm:!w-16 sm:!text-lg"
+            />
 
-        <div className="relative grid gap-7 lg:grid-cols-[1.08fr_0.92fr] lg:items-center lg:gap-10">
-          {/* Left: Identity + primary actions */}
-          <div className="min-w-0">
-            <div className="flex items-center gap-4 sm:items-start sm:gap-5">
-              <div className="relative shrink-0">
-                <Avatar
-                  name={profile.display_name}
-                  src={profile.avatar_path}
-                  size="xl"
-                  rounded="xl"
-                  className="!h-16 !w-16 !text-lg ring-1 ring-[var(--border-strong)] sm:!h-20 sm:!w-20 sm:!text-xl"
-                />
-              </div>
+            <div className="min-w-0">
+              <h1 className="truncate text-[1.75rem] font-semibold leading-[1.15] tracking-[-0.03em] text-[var(--text-primary)] sm:text-[2.25rem]">
+                {profile.display_name}
+              </h1>
 
-              <div className="min-w-0">
-                <h1 className="truncate text-[1.95rem] font-semibold leading-[1.1] tracking-[-0.035em] text-[var(--text-primary)] sm:text-[2.6rem]">
-                  {profile.display_name}
-                </h1>
-
-                <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleCopyHandle}
-                    title="Copy handle"
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--background)] px-2.5 py-0.5 font-mono text-xs text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
-                  >
-                    @{profile.username}
-                    {handleCopied ? (
-                      <Check size={11} className="text-[var(--success)]" />
-                    ) : (
-                      <Copy size={11} className="text-[var(--text-muted)]" />
-                    )}
-                  </button>
-                </div>
+              <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-[var(--text-muted)]">
+                <button
+                  type="button"
+                  onClick={handleCopyHandle}
+                  title="Copy handle"
+                  className="inline-flex items-center gap-1 font-mono text-[13px] transition-colors hover:text-[var(--text-primary)]"
+                >
+                  @{profile.username}
+                  {handleCopied && (
+                    <Check size={12} className="text-[var(--success)]" />
+                  )}
+                </button>
+                <span aria-hidden="true">·</span>
+                <span className="tabular-nums text-[13px]">
+                  {profile.projects.length}{" "}
+                  {profile.projects.length === 1 ? "project" : "projects"}
+                </span>
+                {totalViews > 0 && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="tabular-nums text-[13px]">
+                      {totalViews} views
+                    </span>
+                  </>
+                )}
               </div>
             </div>
+          </div>
 
-            {/* Social links */}
-            {(profile.github_url ||
-              profile.linkedin_url ||
-              profile.website_url) && (
-              <div className="mt-5 flex flex-wrap gap-2">
-                {profile.github_url && (
-                  <SocialPill
-                    href={profile.github_url}
-                    label="GitHub"
-                    icon={<Code2 size={14} />}
-                  />
-                )}
-                {profile.linkedin_url && (
-                  <SocialPill
-                    href={profile.linkedin_url}
-                    label="LinkedIn"
-                    icon={<Link2 size={14} />}
-                  />
-                )}
-                {profile.website_url && (
-                  <SocialPill
-                    href={profile.website_url}
-                    label={getDisplayHostname(profile.website_url)}
-                    icon={<Globe size={14} />}
-                  />
-                )}
-              </div>
-            )}
+          {/* Quiet right-aligned actions */}
+          <div className="flex items-center gap-2 sm:shrink-0">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={canNativeShare ? handleShareProfile : handleCopyLink}
+              className="flex-1 sm:flex-initial"
+            >
+              {canNativeShare ? (
+                <Share2 size={14} />
+              ) : copied ? (
+                <Check size={14} className="text-[var(--success)]" />
+              ) : (
+                <Copy size={14} />
+              )}
+              {canNativeShare
+                ? "Share"
+                : copied
+                  ? "Copied"
+                  : "Copy link"}
+            </Button>
 
-            {/* Action buttons */}
-            <div className="mt-5 flex flex-wrap items-center gap-2">
+            {canNativeShare && (
               <Button
-                variant="primary"
+                variant="secondary"
                 size="sm"
-                onClick={canNativeShare ? handleShareProfile : handleCopyLink}
-                className="flex-1 sm:flex-initial"
+                onClick={handleCopyLink}
+                aria-label="Copy profile link"
+                className="shrink-0"
               >
-                {canNativeShare ? (
-                  <Share2 size={14} />
-                ) : copied ? (
-                  <Check size={14} />
+                {copied ? (
+                  <Check size={14} className="text-[var(--success)]" />
                 ) : (
                   <Copy size={14} />
                 )}
-                {canNativeShare
-                  ? "Share profile"
-                  : copied
-                    ? "Link copied"
-                    : "Copy profile link"}
               </Button>
-
-              {canNativeShare && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={handleCopyLink}
-                  aria-label="Copy profile link"
-                >
-                  {copied ? (
-                    <Check size={14} className="text-[var(--success)]" />
-                  ) : (
-                    <Copy size={14} />
-                  )}
-                </Button>
-              )}
-
-              {isOwner && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => navigate("/profile")}
-                  className="flex-1 sm:flex-initial"
-                >
-                  <Pencil size={13} />
-                  Edit profile
-                </Button>
-              )}
-            </div>
-          </div>
-
-          {/* Right: Bio & real aggregated snapshot */}
-          <div className="min-w-0 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-elevated)] p-5 shadow-[var(--shadow-xs)]">
-            {profile.bio ? (
-              <div>
-                <p
-                  className={[
-                    "text-[14.5px] leading-6 text-[var(--text-secondary)]",
-                    hasBioOverflow && !bioExpanded
-                      ? "line-clamp-4"
-                      : "whitespace-pre-line",
-                  ].join(" ")}
-                >
-                  {hasBioOverflow && !bioExpanded
-                    ? profile.bio.replace(/\s+/g, " ").trim()
-                    : profile.bio}
-                </p>
-                {hasBioOverflow && (
-                  <button
-                    type="button"
-                    onClick={() => setBioExpanded((v) => !v)}
-                    className="mt-2 text-xs font-medium text-[var(--accent)] transition-colors hover:text-[var(--accent-hover)]"
-                  >
-                    {bioExpanded ? "Show less" : "Read more"}
-                  </button>
-                )}
-              </div>
-            ) : (
-              <p className="text-sm text-[var(--text-muted)]">
-                Explore {profile.display_name}'s published projects below.
-              </p>
             )}
 
-            {/* Real metrics row */}
-            <div className="mt-5 grid grid-cols-2 gap-3 border-t border-[var(--border)] pt-4">
-              <div>
-                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
-                  Published
-                </p>
-                <p className="mt-0.5 text-xl font-semibold tracking-[-0.025em] text-[var(--text-primary)] tabular-nums">
-                  {profile.projects.length}{" "}
-                  <span className="text-xs font-normal text-[var(--text-muted)]">
-                    {profile.projects.length === 1 ? "project" : "projects"}
-                  </span>
-                </p>
-              </div>
-              <div>
-                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
-                  Project views
-                </p>
-                <p className="mt-0.5 text-xl font-semibold tracking-[-0.025em] text-[var(--text-primary)] tabular-nums">
-                  {totalViews}
-                </p>
-              </div>
-            </div>
-
-            {/* Interactive top stack */}
-            {topTech.length > 0 && (
-              <div className="mt-4 border-t border-[var(--border)] pt-4">
-                <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
-                  Core stack
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {topTech.map((item) => {
-                    const active = selectedTech === item.key;
-                    return (
-                      <button
-                        key={item.key}
-                        type="button"
-                        onClick={() => handleSelectTechFromHero(item.key)}
-                        className={[
-                          "rounded-md border px-2 py-0.5 font-mono text-[11px] transition-colors",
-                          active
-                            ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]"
-                            : "border-[var(--border)] bg-[var(--background)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]",
-                        ].join(" ")}
-                      >
-                        {item.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+            {isOwner && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => navigate("/profile")}
+                className="flex-1 border border-[var(--border)] sm:flex-initial sm:border-transparent"
+              >
+                <Pencil size={13} />
+                Edit
+              </Button>
             )}
           </div>
         </div>
+
+        {/* Bio directly on canvas, crisp readable measure */}
+        {profile.bio && (
+          <div className="mt-6 max-w-2xl">
+            <p
+              className={[
+                "text-[15px] leading-[1.7] text-[var(--text-secondary)] sm:text-[15.5px]",
+                hasLongBioOnMobile && !bioExpanded
+                  ? "line-clamp-4 sm:line-clamp-none sm:whitespace-pre-line"
+                  : "whitespace-pre-line",
+              ].join(" ")}
+            >
+              {hasLongBioOnMobile && !bioExpanded
+                ? profile.bio.replace(/\s+/g, " ").trim()
+                : profile.bio}
+            </p>
+            {hasLongBioOnMobile && (
+              <button
+                type="button"
+                onClick={() => setBioExpanded((v) => !v)}
+                className="mt-2 text-xs font-medium text-[var(--text-primary)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:decoration-[var(--text-primary)] sm:hidden"
+              >
+                {bioExpanded ? "Show less" : "Read more"}
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Plain understated social links (no boxy pills) */}
+        {(profile.github_url || profile.linkedin_url || profile.website_url) && (
+          <nav
+            aria-label="Developer links"
+            className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13.5px]"
+          >
+            {profile.github_url && (
+              <InlineSocialLink href={profile.github_url} label="GitHub" />
+            )}
+            {profile.linkedin_url && (
+              <InlineSocialLink href={profile.linkedin_url} label="LinkedIn" />
+            )}
+            {profile.website_url && (
+              <InlineSocialLink
+                href={profile.website_url}
+                label={getDisplayHostname(profile.website_url)}
+              />
+            )}
+          </nav>
+        )}
       </header>
 
-      {/* Projects section */}
-      <section id="profile-projects" className="scroll-mt-20 pt-10 sm:pt-12">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h2 className="text-2xl font-semibold tracking-[-0.03em] text-[var(--text-primary)] sm:text-[1.85rem]">
-              Selected work
-            </h2>
-            <p className="mt-1 text-sm text-[var(--text-muted)]">
-              {selectedTech === "all"
-                ? `${profile.projects.length} published ${profile.projects.length === 1 ? "project" : "projects"}`
-                : `Showing ${filteredProjects.length} of ${profile.projects.length} matching "${techStats.find((t) => t.key === selectedTech)?.label ?? selectedTech}"`}
-            </p>
+      {/* Work section */}
+      <section className="pt-8 sm:pt-12">
+        <div className="flex flex-col gap-4 border-b border-[var(--border)] pb-3 sm:flex-row sm:items-center sm:justify-between">
+          {/* Clean underline filter tabs */}
+          <div className="flex items-center gap-5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] sm:pb-0 [&::-webkit-scrollbar]:hidden">
+            <FilterTab
+              active={selectedTech === "all"}
+              onClick={() => setSelectedTech("all")}
+            >
+              All projects
+            </FilterTab>
+
+            {profile.projects.length > 1 &&
+              filterChips.map((chip) => (
+                <FilterTab
+                  key={chip.key}
+                  active={selectedTech === chip.key}
+                  onClick={() =>
+                    setSelectedTech((curr) =>
+                      curr === chip.key ? "all" : chip.key,
+                    )
+                  }
+                >
+                  {chip.label}
+                </FilterTab>
+              ))}
           </div>
 
-          {/* Sort & view toggles */}
+          {/* Quiet sort & layout controls */}
           {profile.projects.length > 1 && (
-            <div className="flex items-center gap-2">
-              <div
-                role="group"
-                aria-label="Sort projects"
-                className="inline-flex rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-0.5"
+            <div className="flex shrink-0 items-center justify-between gap-4 sm:justify-end">
+              <button
+                type="button"
+                onClick={() =>
+                  setSortMode((curr) =>
+                    curr === "default" ? "views" : "default",
+                  )
+                }
+                className="text-xs font-medium text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
               >
-                <button
-                  type="button"
-                  onClick={() => setSortMode("default")}
-                  className={[
-                    "rounded-[calc(var(--radius-md)-2px)] px-2.5 py-1.5 text-xs font-medium transition-colors",
-                    sortMode === "default"
-                      ? "bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-[var(--shadow-xs)]"
-                      : "text-[var(--text-muted)] hover:text-[var(--text-primary)]",
-                  ].join(" ")}
-                >
-                  Featured
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSortMode("views")}
-                  className={[
-                    "rounded-[calc(var(--radius-md)-2px)] px-2.5 py-1.5 text-xs font-medium transition-colors",
-                    sortMode === "views"
-                      ? "bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-[var(--shadow-xs)]"
-                      : "text-[var(--text-muted)] hover:text-[var(--text-primary)]",
-                  ].join(" ")}
-                >
-                  Most viewed
-                </button>
-              </div>
+                Sort:{" "}
+                <span className="text-[var(--text-primary)]">
+                  {sortMode === "views" ? "Most viewed" : "Featured"}
+                </span>
+              </button>
 
               <div
                 role="group"
                 aria-label="Layout view"
-                className="inline-flex rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-0.5"
+                className="inline-flex items-center gap-1"
               >
                 <button
                   type="button"
@@ -674,13 +584,13 @@ export function PublicProfile() {
                   aria-pressed={viewMode === "grid"}
                   onClick={() => setViewMode("grid")}
                   className={[
-                    "inline-flex h-7 w-7 items-center justify-center rounded-[calc(var(--radius-md)-2px)] transition-colors",
+                    "inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] transition-colors",
                     viewMode === "grid"
-                      ? "bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-[var(--shadow-xs)]"
+                      ? "bg-[var(--surface-hover)] text-[var(--text-primary)]"
                       : "text-[var(--text-muted)] hover:text-[var(--text-primary)]",
                   ].join(" ")}
                 >
-                  <LayoutGrid size={14} />
+                  <LayoutGrid size={15} />
                 </button>
                 <button
                   type="button"
@@ -688,66 +598,22 @@ export function PublicProfile() {
                   aria-pressed={viewMode === "list"}
                   onClick={() => setViewMode("list")}
                   className={[
-                    "inline-flex h-7 w-7 items-center justify-center rounded-[calc(var(--radius-md)-2px)] transition-colors",
+                    "inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] transition-colors",
                     viewMode === "list"
-                      ? "bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-[var(--shadow-xs)]"
+                      ? "bg-[var(--surface-hover)] text-[var(--text-primary)]"
                       : "text-[var(--text-muted)] hover:text-[var(--text-primary)]",
                   ].join(" ")}
                 >
-                  <List size={14} />
+                  <List size={15} />
                 </button>
               </div>
             </div>
           )}
         </div>
 
-        {/* Interactive tech filter strip */}
-        {profile.projects.length > 1 && filterChips.length > 0 && (
-          <div className="mt-5 flex gap-2 overflow-x-auto pb-1">
-            <button
-              type="button"
-              onClick={() => setSelectedTech("all")}
-              className={[
-                "shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
-                selectedTech === "all"
-                  ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-foreground)]"
-                  : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]",
-              ].join(" ")}
-            >
-              All ({profile.projects.length})
-            </button>
-
-            {filterChips.map((chip) => {
-              const active = selectedTech === chip.key;
-              return (
-                <button
-                  key={chip.key}
-                  type="button"
-                  onClick={() =>
-                    setSelectedTech((curr) =>
-                      curr === chip.key ? "all" : chip.key,
-                    )
-                  }
-                  className={[
-                    "shrink-0 rounded-full border px-3 py-1.5 font-mono text-[11px] transition-colors",
-                    active
-                      ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-foreground)]"
-                      : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]",
-                  ].join(" ")}
-                >
-                  {chip.label}
-                  {chip.count > 1 && (
-                    <span className="ml-1.5 opacity-70">{chip.count}</span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
         {/* Empty states */}
         {profile.projects.length === 0 ? (
-          <div className="mt-7 rounded-[var(--radius-xl)] border border-dashed border-[var(--border-strong)] bg-[var(--surface)]/50 px-6 py-16 text-center">
+          <div className="py-16 text-center">
             <p className="text-sm font-medium text-[var(--text-primary)]">
               No published projects yet
             </p>
@@ -756,35 +622,33 @@ export function PublicProfile() {
             </p>
           </div>
         ) : filteredProjects.length === 0 ? (
-          <div className="mt-7 rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface)] px-6 py-12 text-center">
-            <p className="text-sm font-medium text-[var(--text-primary)]">
-              No projects match this filter
+          <div className="py-14 text-center">
+            <p className="text-sm text-[var(--text-secondary)]">
+              No projects tagged with this technology.
             </p>
-            <Button
-              variant="secondary"
-              size="sm"
-              className="mt-4"
+            <button
+              type="button"
               onClick={() => setSelectedTech("all")}
+              className="mt-3 text-xs font-medium text-[var(--text-primary)] underline underline-offset-4"
             >
               Show all projects
-            </Button>
+            </button>
           </div>
         ) : viewMode === "list" ? (
-          <div className="mt-6 divide-y divide-[var(--border)] overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface-elevated)]">
-            {filteredProjects.map((project, index) => (
+          <div className="divide-y divide-[var(--border)]">
+            {filteredProjects.map((project) => (
               <ProjectListRow
                 key={project.id}
                 project={project}
                 username={profile.username}
-                index={index + 1}
                 onQuickPreview={() => setPreviewProject(project)}
               />
             ))}
           </div>
         ) : (
-          <div className="mt-6 space-y-5">
+          <div className="pt-7 space-y-10 sm:pt-8 sm:space-y-12">
             {spotlightProject && (
-              <SpotlightProjectCard
+              <SpotlightProject
                 project={spotlightProject}
                 username={profile.username}
                 onQuickPreview={() => setPreviewProject(spotlightProject)}
@@ -792,9 +656,9 @@ export function PublicProfile() {
             )}
 
             {gridProjects.length > 0 && (
-              <div className="grid gap-5 sm:grid-cols-2">
+              <div className="grid gap-x-7 gap-y-10 sm:grid-cols-2">
                 {gridProjects.map((project) => (
-                  <ProjectCard
+                  <ProjectItem
                     key={project.id}
                     project={project}
                     username={profile.username}
@@ -807,33 +671,30 @@ export function PublicProfile() {
         )}
       </section>
 
-      {/* Subtle footer CTA for visitors */}
+      {/* Subtle visitor footer strip */}
       {!user && (
-        <section className="mt-14 border-t border-[var(--border)] pt-8">
-          <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-            <p className="text-sm text-[var(--text-secondary)]">
-              Built on{" "}
-              <Link
-                to="/"
-                className="font-medium text-[var(--text-primary)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:decoration-[var(--accent)]"
-              >
-                DevShow
-              </Link>{" "}
-              — create a clean showcase link for your own projects.
-            </p>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => navigate("/register")}
+        <div className="mt-14 flex flex-col items-start justify-between gap-3 border-t border-[var(--border)] pt-7 text-sm text-[var(--text-muted)] sm:flex-row sm:items-center">
+          <p>
+            Published with{" "}
+            <Link
+              to="/"
+              className="text-[var(--text-primary)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:decoration-[var(--text-primary)]"
             >
-              Create your profile
-              <ArrowUpRight size={14} />
-            </Button>
-          </div>
-        </section>
+              DevShow
+            </Link>
+            .
+          </p>
+          <Link
+            to="/register"
+            className="inline-flex items-center gap-1 font-medium text-[var(--text-primary)] transition-colors hover:text-[var(--accent)]"
+          >
+            Create your own page
+            <ArrowUpRight size={14} />
+          </Link>
+        </div>
       )}
 
-      {/* Interactive Quick Preview Modal (zero API call / zero view inflation) */}
+      {/* Quick preview drawer / modal */}
       {previewProject && (
         <QuickPreviewModal
           project={previewProject}
@@ -845,7 +706,50 @@ export function PublicProfile() {
   );
 }
 
-function SpotlightProjectCard({
+function InlineSocialLink({ href, label }: { href: string; label: string }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="group inline-flex min-h-8 touch-manipulation items-center gap-1 text-[var(--text-secondary)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:text-[var(--text-primary)] hover:decoration-[var(--text-primary)]"
+    >
+      <span>{label}</span>
+      <ArrowUpRight
+        size={13}
+        className="text-[var(--text-muted)] transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--text-primary)]"
+      />
+    </a>
+  );
+}
+
+function FilterTab({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={[
+        "relative shrink-0 touch-manipulation whitespace-nowrap pb-2 text-[13.5px] transition-colors sm:pb-3 sm:-mb-3",
+        active
+          ? "font-medium text-[var(--text-primary)] after:absolute after:inset-x-0 after:bottom-0 after:h-[1.5px] after:bg-[var(--text-primary)]"
+          : "text-[var(--text-muted)] hover:text-[var(--text-primary)]",
+      ].join(" ")}
+    >
+      {children}
+    </button>
+  );
+}
+
+function SpotlightProject({
   project,
   username,
   onQuickPreview,
@@ -858,16 +762,16 @@ function SpotlightProjectCard({
   const projectPath = `/dev/${username}/${project.slug}`;
 
   return (
-    <article className="group grid overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface-elevated)] transition-[border-color,box-shadow] duration-200 hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-md)] lg:grid-cols-[1.2fr_1fr]">
+    <article className="group grid gap-5 lg:grid-cols-[1.35fr_1fr] lg:items-center lg:gap-10">
       <Link
         to={projectPath}
-        className="relative block aspect-[16/9] overflow-hidden border-b border-[var(--border)] bg-[var(--surface)] lg:aspect-auto lg:min-h-[290px] lg:border-b-0 lg:border-r"
+        className="block aspect-[16/10] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] transition-colors duration-200 group-hover:border-[var(--border-strong)]"
       >
         {cover ? (
           <img
             src={getMediaUrl(cover.path)}
             alt={cover.alt || project.title}
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.025]"
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.015]"
           />
         ) : (
           <ProjectThumbnailPlaceholder
@@ -875,99 +779,77 @@ function SpotlightProjectCard({
             tech={project.tech}
           />
         )}
-
-        <span className="absolute left-3.5 top-3.5 inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-elevated)]/92 px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] backdrop-blur-sm">
-          <Sparkles size={11} className="text-[var(--accent)]" />
-          Featured
-        </span>
       </Link>
 
-      <div className="flex flex-col justify-between p-5 sm:p-7">
-        <div>
+      <div className="min-w-0">
+        <Link
+          to={projectPath}
+          className="inline-flex items-start gap-2 text-2xl font-semibold tracking-[-0.03em] text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent)] sm:text-[1.75rem]"
+        >
+          <span>{project.title}</span>
+          <ArrowUpRight
+            size={18}
+            className="mt-1.5 shrink-0 text-[var(--text-muted)] transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--accent)]"
+          />
+        </Link>
+
+        <p className="mt-2.5 text-[15px] leading-6 text-[var(--text-secondary)]">
+          {project.tagline}
+        </p>
+
+        {project.tech.length > 0 && (
+          <p className="mt-4 font-mono text-xs leading-6 text-[var(--text-muted)]">
+            {project.tech.slice(0, 6).join(" · ")}
+            {project.tech.length > 6 ? ` · +${project.tech.length - 6}` : ""}
+          </p>
+        )}
+
+        <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2.5 text-[13px]">
           <Link
             to={projectPath}
-            className="block text-xl font-semibold tracking-[-0.025em] text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent)] sm:text-2xl"
+            className="font-medium text-[var(--text-primary)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:decoration-[var(--text-primary)]"
           >
-            {project.title}
+            Read write-up
           </Link>
 
-          <p className="mt-2.5 text-[14.5px] leading-6 text-[var(--text-secondary)]">
-            {project.tagline}
-          </p>
+          <button
+            type="button"
+            onClick={onQuickPreview}
+            className="text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+          >
+            Quick view
+          </button>
 
-          {project.tech.length > 0 && (
-            <div className="mt-4 flex flex-wrap gap-1.5">
-              {project.tech.slice(0, 7).map((item) => (
-                <span
-                  key={item}
-                  className="rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]"
-                >
-                  {item}
-                </span>
-              ))}
-              {project.tech.length > 7 && (
-                <span className="rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-muted)]">
-                  +{project.tech.length - 7}
-                </span>
-              )}
-            </div>
+          {project.demo_url && (
+            <a
+              href={project.demo_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+            >
+              Live demo
+              <ExternalLink size={12} />
+            </a>
           )}
-        </div>
 
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-4">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[var(--text-muted)]">
-            <span className="inline-flex items-center gap-1 tabular-nums">
-              <Eye size={13} />
-              {project.view_count}
-            </span>
-            {project.github_url && (
-              <a
-                href={project.github_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
-              >
-                <Code2 size={13} />
-                Code
-              </a>
-            )}
-            {project.demo_url && (
-              <a
-                href={project.demo_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
-              >
-                <ExternalLink size={13} />
-                Live
-              </a>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onQuickPreview}
-              className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+          {project.github_url && (
+            <a
+              href={project.github_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
             >
-              Quick view
-            </button>
-
-            <Link
-              to={projectPath}
-              className="inline-flex items-center gap-1 rounded-[var(--radius-md)] bg-[var(--accent)] px-3 py-1.5 text-xs font-medium text-[var(--accent-foreground)] transition-colors hover:bg-[var(--accent-hover)]"
-            >
-              Read more
-              <ArrowUpRight size={13} />
-            </Link>
-          </div>
+              Code
+              <ExternalLink size={12} />
+            </a>
+          )}
         </div>
       </div>
     </article>
   );
 }
 
-function ProjectCard({
+function ProjectItem({
   project,
   username,
   onQuickPreview,
@@ -977,22 +859,20 @@ function ProjectCard({
   onQuickPreview: () => void;
 }) {
   const cover = getSortedCover(project);
-  const visibleTech = project.tech.slice(0, 5);
-  const extraCount = project.tech.length - visibleTech.length;
   const projectPath = `/dev/${username}/${project.slug}`;
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface-elevated)] transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-md)]">
+    <article className="group flex flex-col">
       <Link
         to={projectPath}
-        className="relative block aspect-[16/9] overflow-hidden border-b border-[var(--border)] bg-[var(--surface)]"
+        className="block aspect-[16/10] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] transition-colors duration-200 group-hover:border-[var(--border-strong)]"
       >
         {cover ? (
           <img
             src={getMediaUrl(cover.path)}
             alt={cover.alt || project.title}
             loading="lazy"
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.015]"
           />
         ) : (
           <ProjectThumbnailPlaceholder
@@ -1002,7 +882,7 @@ function ProjectCard({
         )}
       </Link>
 
-      <div className="flex flex-1 flex-col p-5">
+      <div className="mt-4 flex flex-1 flex-col">
         <div className="flex items-start justify-between gap-3">
           <Link
             to={projectPath}
@@ -1011,76 +891,55 @@ function ProjectCard({
             {project.title}
           </Link>
 
-          <Link
-            to={projectPath}
-            aria-label={`View ${project.title}`}
-            className="mt-1 shrink-0 text-[var(--text-muted)] transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--accent)]"
-          >
-            <ArrowUpRight size={16} />
-          </Link>
+          <span className="mt-1 inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+            <Eye size={12} />
+            {project.view_count}
+          </span>
         </div>
 
-        <p className="mt-1.5 line-clamp-2 flex-1 text-sm leading-6 text-[var(--text-secondary)]">
+        <p className="mt-1.5 text-sm leading-6 text-[var(--text-secondary)]">
           {project.tagline}
         </p>
 
         {project.tech.length > 0 && (
-          <div className="mt-4 flex flex-wrap gap-1.5">
-            {visibleTech.map((item) => (
-              <span
-                key={item}
-                className="rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]"
-              >
-                {item}
-              </span>
-            ))}
-            {extraCount > 0 && (
-              <span className="rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-muted)]">
-                +{extraCount}
-              </span>
-            )}
-          </div>
+          <p className="mt-2.5 font-mono text-[11.5px] leading-5 text-[var(--text-muted)]">
+            {project.tech.slice(0, 5).join(" · ")}
+            {project.tech.length > 5 ? ` · +${project.tech.length - 5}` : ""}
+          </p>
         )}
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3.5 text-xs text-[var(--text-muted)]">
-          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5">
-            <span className="inline-flex items-center gap-1 tabular-nums">
-              <Eye size={12} />
-              {project.view_count}
-            </span>
-
-            {project.github_url && (
-              <a
-                href={project.github_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
-              >
-                <Code2 size={12} />
-                Code
-              </a>
-            )}
-
-            {project.demo_url && (
-              <a
-                href={project.demo_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
-              >
-                <ExternalLink size={12} />
-                Live
-              </a>
-            )}
-          </div>
-
+        <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 pt-3.5 text-xs">
           <button
             type="button"
             onClick={onQuickPreview}
-            className="text-xs font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--accent)]"
+            className="font-medium text-[var(--text-primary)] underline decoration-[var(--border-strong)] underline-offset-4 transition-colors hover:decoration-[var(--text-primary)]"
           >
             Quick view
           </button>
+
+          {project.demo_url && (
+            <a
+              href={project.demo_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+            >
+              Live demo
+              <ExternalLink size={11} />
+            </a>
+          )}
+
+          {project.github_url && (
+            <a
+              href={project.github_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+            >
+              Code
+              <ExternalLink size={11} />
+            </a>
+          )}
         </div>
       </div>
     </article>
@@ -1090,29 +949,27 @@ function ProjectCard({
 function ProjectListRow({
   project,
   username,
-  index,
   onQuickPreview,
 }: {
   project: PublicProject;
   username: string;
-  index: number;
   onQuickPreview: () => void;
 }) {
   const cover = getSortedCover(project);
   const projectPath = `/dev/${username}/${project.slug}`;
 
   return (
-    <article className="group flex flex-col gap-4 p-4 transition-colors hover:bg-[var(--surface)]/70 sm:flex-row sm:items-center sm:p-5">
+    <article className="group flex flex-col gap-4 py-5 sm:flex-row sm:items-center sm:gap-6 sm:py-6">
       <Link
         to={projectPath}
-        className="relative aspect-[16/9] w-full shrink-0 overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] sm:w-44"
+        className="block aspect-[16/10] w-full shrink-0 overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] sm:w-44"
       >
         {cover ? (
           <img
             src={getMediaUrl(cover.path)}
             alt={cover.alt || project.title}
             loading="lazy"
-            className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+            className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
           />
         ) : (
           <ProjectThumbnailPlaceholder
@@ -1125,55 +982,45 @@ function ProjectListRow({
 
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <span className="font-mono text-[10px] text-[var(--text-muted)]">
-              {String(index).padStart(2, "0")}
-            </span>
-            <Link
-              to={projectPath}
-              className="block text-lg font-semibold tracking-[-0.02em] text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent)]"
-            >
-              {project.title}
-            </Link>
-          </div>
-
           <Link
             to={projectPath}
-            aria-label={`Open ${project.title}`}
-            className="mt-1 shrink-0 text-[var(--text-muted)] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--accent)]"
+            className="text-lg font-semibold tracking-[-0.02em] text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent)]"
           >
-            <ArrowUpRight size={16} />
+            {project.title}
           </Link>
+
+          <span className="mt-1 inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
+            <Eye size={12} />
+            {project.view_count}
+          </span>
         </div>
 
-        <p className="mt-1 line-clamp-2 text-sm leading-5 text-[var(--text-secondary)]">
+        <p className="mt-1 text-sm leading-6 text-[var(--text-secondary)]">
           {project.tagline}
         </p>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-1.5">
-            {project.tech.slice(0, 5).map((item) => (
-              <span
-                key={item}
-                className="rounded border border-[var(--border)] bg-[var(--background)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]"
-              >
-                {item}
-              </span>
-            ))}
-          </div>
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          {project.tech.length > 0 && (
+            <p className="font-mono text-[11.5px] text-[var(--text-muted)]">
+              {project.tech.slice(0, 5).join(" · ")}
+            </p>
+          )}
 
-          <div className="flex items-center gap-3 text-xs text-[var(--text-muted)]">
-            <span className="inline-flex items-center gap-1 tabular-nums">
-              <Eye size={12} />
-              {project.view_count}
-            </span>
+          <div className="flex items-center gap-4">
             <button
               type="button"
               onClick={onQuickPreview}
-              className="font-medium text-[var(--text-secondary)] hover:text-[var(--accent)]"
+              className="font-medium text-[var(--text-primary)] underline decoration-[var(--border-strong)] underline-offset-4 hover:decoration-[var(--text-primary)]"
             >
               Quick view
             </button>
+            <Link
+              to={projectPath}
+              className="inline-flex items-center gap-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            >
+              Open
+              <ArrowUpRight size={12} />
+            </Link>
           </div>
         </div>
       </div>
@@ -1201,12 +1048,11 @@ function QuickPreviewModal({
       className="animate-fade-in fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-5"
     >
       <div
-        className="absolute inset-0 bg-black/60 backdrop-blur-[2px]"
+        className="absolute inset-0 bg-black/55 backdrop-blur-[2px]"
         onClick={onClose}
       />
 
-      <div className="animate-toast-in relative flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface-elevated)] shadow-[var(--shadow-md)] sm:rounded-[var(--radius-xl)]">
-        {/* Top bar */}
+      <div className="animate-toast-in relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface-elevated)] shadow-[var(--shadow-md)] sm:rounded-[var(--radius-xl)]">
         <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-5 py-3.5">
           <div className="min-w-0">
             <h2
@@ -1224,13 +1070,12 @@ function QuickPreviewModal({
             type="button"
             onClick={onClose}
             aria-label="Close preview"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+            className="inline-flex h-9 w-9 shrink-0 touch-manipulation items-center justify-center rounded-[var(--radius-md)] text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
           >
-            <X size={17} />
+            <X size={18} />
           </button>
         </div>
 
-        {/* Scrollable content */}
         <div className="overflow-y-auto p-5">
           <div className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)]">
             <div className="aspect-[16/9]">
@@ -1254,16 +1099,9 @@ function QuickPreviewModal({
           </p>
 
           {project.tech.length > 0 && (
-            <div className="mt-4 flex flex-wrap gap-1.5">
-              {project.tech.map((item) => (
-                <span
-                  key={item}
-                  className="rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]"
-                >
-                  {item}
-                </span>
-              ))}
-            </div>
+            <p className="mt-3 font-mono text-xs text-[var(--text-muted)]">
+              {project.tech.join(" · ")}
+            </p>
           )}
 
           {project.description_md && (
@@ -1273,18 +1111,17 @@ function QuickPreviewModal({
           )}
         </div>
 
-        {/* Sticky action bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] bg-[var(--surface)] px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] bg-[var(--surface)] px-5 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3.5 sm:py-3.5">
           <div className="flex items-center gap-2">
             {project.github_url && (
               <a
                 href={project.github_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)]"
+                className="inline-flex h-10 items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] sm:h-9"
               >
                 <Code2 size={13} />
-                Source
+                Code
               </a>
             )}
             {project.demo_url && (
@@ -1292,10 +1129,10 @@ function QuickPreviewModal({
                 href={project.demo_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)]"
+                className="inline-flex h-10 items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)] sm:h-9"
               >
                 <ExternalLink size={13} />
-                Live demo
+                Live
               </a>
             )}
           </div>
@@ -1303,36 +1140,13 @@ function QuickPreviewModal({
           <Link
             to={projectPath}
             onClick={onClose}
-            className="inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--accent)] px-4 text-xs font-medium text-[var(--accent-foreground)] transition-colors hover:bg-[var(--accent-hover)]"
+            className="inline-flex h-10 items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--text-primary)] px-4 text-xs font-medium text-[var(--background)] transition-opacity hover:opacity-90 sm:h-9"
           >
-            Full project page
+            Full page
             <ArrowUpRight size={13} />
           </Link>
         </div>
       </div>
     </div>
-  );
-}
-
-function SocialPill({
-  href,
-  label,
-  icon,
-}: {
-  href: string;
-  label: string;
-  icon: ReactNode;
-}) {
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] px-3 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
-    >
-      {icon}
-      <span>{label}</span>
-      <ExternalLink size={11} className="text-[var(--text-muted)]" />
-    </a>
   );
 }
