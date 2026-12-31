@@ -10,6 +10,7 @@ import { useToast } from "../components/ui/Toast";
 import { useSlowLoading } from "../hooks/useSlowLoading";
 import { getApiErrorMessage } from "../services/errors";
 import { getProfileDisplayPath } from "../utils/format";
+import { updatePageMeta } from "../utils/seo";
 
 type FieldErrors = {
   displayName?: string;
@@ -36,7 +37,12 @@ export function Register() {
   const loadingStage = useSlowLoading(loading);
 
   useEffect(() => {
-    document.title = "Create your workspace — DevShow";
+    updatePageMeta({
+      title: "Create your workspace — DevShow",
+      description: "Create your DevShow developer profile and start sharing your projects.",
+      canonicalPath: "/register",
+      noindex: true,
+    });
   }, []);
 
   if (user) {

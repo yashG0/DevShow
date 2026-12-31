@@ -37,6 +37,7 @@ import {
   formatRelativeDate,
   getProfileUrl,
 } from "../utils/format";
+import { updatePageMeta } from "../utils/seo";
 
 type StatusFilter = "all" | "published" | "draft";
 
@@ -59,7 +60,11 @@ export function Dashboard() {
   const [togglingId, setTogglingId] = useState<number | null>(null);
 
   useEffect(() => {
-    document.title = "Workspace — DevShow";
+    updatePageMeta({
+      title: "Workspace — DevShow",
+      canonicalPath: "/dashboard",
+      noindex: true,
+    });
   }, []);
 
   useEffect(() => {

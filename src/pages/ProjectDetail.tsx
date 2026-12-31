@@ -21,6 +21,7 @@ import { api, getMediaUrl } from "../services/api";
 import { getApiErrorMessage } from "../services/errors";
 import { toggleProjectPublish, type Project } from "../services/projects";
 import { formatShortDate, getGitHubRepoName } from "../utils/format";
+import { updatePageMeta } from "../utils/seo";
 
 export function ProjectDetail() {
   const { projectId } = useParams();
@@ -45,7 +46,11 @@ export function ProjectDetail() {
 
         const response = await api.get<Project>(`/api/projects/${projectId}`);
         setProject(response.data);
-        document.title = `${response.data.title} — DevShow`;
+        updatePageMeta({
+          title: `${response.data.title} — DevShow`,
+          canonicalPath: `/projects/${response.data.id}`,
+          noindex: true,
+        });
       } catch (err) {
         setError(getApiErrorMessage(err, "Unable to load this project."));
       } finally {

@@ -3,6 +3,12 @@ import { useNavigate } from "react-router-dom";
 
 import { useAuth } from "../auth/AuthProvider";
 import { useTheme } from "../theme/ThemeProvider";
+import {
+  DEFAULT_DESCRIPTION,
+  DEFAULT_OG_IMAGE,
+  SITE_URL,
+  updatePageMeta,
+} from "../utils/seo";
 
 const LIGHT_PREVIEW_SRC = "/images/profile-preview.png";
 const DARK_PREVIEW_SRC = "/images/profile-preview-dark.png";
@@ -17,7 +23,24 @@ export function Home() {
   const imageMissing = failedSrc === previewSrc;
 
   useEffect(() => {
-    document.title = "DevShow — One link for your projects";
+    updatePageMeta({
+      title: "DevShow — One link for your projects",
+      description: DEFAULT_DESCRIPTION,
+      canonicalPath: "/",
+      ogType: "website",
+      ogImage: DEFAULT_OG_IMAGE,
+      ogImageAlt:
+        "A public developer profile on DevShow displaying a bio, links, and published projects.",
+      jsonLd: {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        name: "DevShow",
+        url: `${SITE_URL}/`,
+        description: DEFAULT_DESCRIPTION,
+        applicationCategory: "DeveloperApplication",
+        operatingSystem: "Web",
+      },
+    });
   }, []);
 
   const ctaLabel = user ? "Open workspace" : "Create your profile";

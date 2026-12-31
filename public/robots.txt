@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Allow: /dev/
+
+Disallow: /dashboard
+Disallow: /profile
+Disallow: /projects/
+Disallow: /login
+Disallow: /register
+
+Sitemap: https://devshow.yashgaurkar.me/sitemap.xml

@@ -36,6 +36,7 @@ import {
   uploadProjectMedia,
 } from "../services/projects";
 import { isValidOptionalUrl } from "../utils/format";
+import { updatePageMeta } from "../utils/seo";
 
 const MARKDOWN_PLACEHOLDER = `# Project Name
 
@@ -112,7 +113,11 @@ export function ProjectEdit() {
           demoUrl: data.demo_url ?? "",
           tech: data.tech,
         });
-        document.title = `Edit ${data.title} — DevShow`;
+        updatePageMeta({
+          title: `Edit ${data.title} — DevShow`,
+          canonicalPath: `/projects/${data.id}/edit`,
+          noindex: true,
+        });
       } catch (err) {
         setError(getApiErrorMessage(err, "Unable to load this project."));
       } finally {

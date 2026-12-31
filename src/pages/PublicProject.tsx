@@ -25,6 +25,7 @@ import {
   getDisplayHostname,
   getGitHubRepoName,
 } from "../utils/format";
+import { SITE_URL, updatePageMeta } from "../utils/seo";
 
 type PublicMedia = {
   id: number;
@@ -99,18 +100,51 @@ export function PublicProject() {
   useEffect(() => {
     if (!data) {
       if (!loading) {
-        document.title = "Project not found — DevShow";
+        updatePageMeta({
+          title: "Project not found — DevShow",
+          description: "This project could not be found on DevShow.",
+          canonicalPath:
+            username && slug ? `/dev/${username}/${slug}` : undefined,
+          noindex: true,
+        });
       }
       return;
     }
 
-    document.title = `${data.project.title} — ${data.developer.display_name} · DevShow`;
+    const cover = sortedMedia[0];
+    const coverUrl = cover ? getMediaUrl(cover.path) : undefined;
+    const projectUrl = `${SITE_URL}/dev/${data.developer.username}/${data.project.slug}`;
 
-    const metaDesc = document.querySelector('meta[name="description"]');
-    if (metaDesc && data.project.tagline) {
-      metaDesc.setAttribute("content", data.project.tagline);
-    }
-  }, [data, loading]);
+    updatePageMeta({
+      title: `${data.project.title} — ${data.developer.display_name} · DevShow`,
+      description:
+        data.project.tagline ||
+        `${data.project.title} by ${data.developer.display_name} on DevShow.`,
+      canonicalPath: `/dev/${data.developer.username}/${data.project.slug}`,
+      ogType: "article",
+      ogImage: coverUrl,
+      ogImageAlt: `${data.project.title} screenshot`,
+      jsonLd: {
+        "@context": "https://schema.org",
+        "@type": "SoftwareSourceCode",
+        name: data.project.title,
+        description: data.project.tagline,
+        url: projectUrl,
+        ...(data.project.github_url
+          ? { codeRepository: data.project.github_url }
+          : {}),
+        ...(data.project.tech.length > 0
+          ? { programmingLanguage: data.project.tech }
+          : {}),
+        ...(coverUrl ? { image: coverUrl } : {}),
+        author: {
+          "@type": "Person",
+          name: data.developer.display_name,
+          url: `${SITE_URL}/dev/${data.developer.username}`,
+        },
+      },
+    });
+  }, [data, loading, sortedMedia, username, slug]);
 
   useEffect(() => {
     if (sortedMedia.length <= 1) return;

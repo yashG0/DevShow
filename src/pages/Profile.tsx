@@ -17,6 +17,7 @@ import {
   getProfileUrl,
   isValidOptionalUrl,
 } from "../utils/format";
+import { updatePageMeta } from "../utils/seo";
 
 export function Profile() {
   const { user, refreshUser } = useAuth();
@@ -42,7 +43,11 @@ export function Profile() {
   });
 
   useEffect(() => {
-    document.title = "Profile settings — DevShow";
+    updatePageMeta({
+      title: "Profile settings — DevShow",
+      canonicalPath: "/profile",
+      noindex: true,
+    });
   }, []);
 
   const isDirty =

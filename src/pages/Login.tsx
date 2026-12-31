@@ -9,6 +9,7 @@ import { SlowLoadingNotice } from "../components/ui/LoadingState";
 import { useToast } from "../components/ui/Toast";
 import { useSlowLoading } from "../hooks/useSlowLoading";
 import { getApiErrorMessage } from "../services/errors";
+import { updatePageMeta } from "../utils/seo";
 
 export function Login() {
   const { user, login } = useAuth();
@@ -26,7 +27,12 @@ export function Login() {
   }>({});
 
   useEffect(() => {
-    document.title = "Sign in — DevShow";
+    updatePageMeta({
+      title: "Sign in — DevShow",
+      description: "Sign in to manage your DevShow developer profile and projects.",
+      canonicalPath: "/login",
+      noindex: true,
+    });
   }, []);
 
   if (user) {

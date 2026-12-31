@@ -4,12 +4,14 @@
         <meta charset="UTF-8" />
 
         <link rel="icon" type="image/svg+xml" href="/devshow-favicon.svg" />
+        <link rel="canonical" href="https://devshow.yashgaurkar.me/" />
 
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta name="robots" content="index, follow" />
 
         <meta
             name="description"
-            content="DevShow — Build your developer portfolio, organize your projects, and share everything through one simple link."
+            content="One link for your projects: screenshots, write-ups, demo and code. Build a clean developer profile and share your work with DevShow."
         />
 
         <meta name="theme-color" content="#0b0b0c" />
@@ -21,14 +23,56 @@
             rel="stylesheet"
         />
 
-        <meta property="og:title" content="DevShow — Developer Showcase" />
+        <!-- Open Graph -->
+        <meta property="og:site_name" content="DevShow" />
+        <meta property="og:type" content="website" />
+        <meta
+            property="og:title"
+            content="DevShow — One link for your projects"
+        />
         <meta
             property="og:description"
-            content="Build your developer portfolio, organize your projects, and share everything through one simple link."
+            content="One link for your projects: screenshots, write-ups, demo and code. Build a clean developer profile and share your work with DevShow."
         />
-        <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://devshow.yashgaurkar.me/" />
+        <meta
+            property="og:image"
+            content="https://devshow.yashgaurkar.me/images/profile-preview.png"
+        />
+        <meta
+            property="og:image:alt"
+            content="A public developer profile on DevShow displaying a bio, links, and published projects."
+        />
 
-        <title>DevShow — Developer Showcase</title>
+        <!-- Twitter / X -->
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta
+            name="twitter:title"
+            content="DevShow — One link for your projects"
+        />
+        <meta
+            name="twitter:description"
+            content="One link for your projects: screenshots, write-ups, demo and code. Build a clean developer profile and share your work with DevShow."
+        />
+        <meta
+            name="twitter:image"
+            content="https://devshow.yashgaurkar.me/images/profile-preview.png"
+        />
+
+        <!-- Structured Data -->
+        <script type="application/ld+json" id="devshow-json-ld">
+            {
+                "@context": "https://schema.org",
+                "@type": "WebApplication",
+                "name": "DevShow",
+                "url": "https://devshow.yashgaurkar.me/",
+                "description": "One link for your projects: screenshots, write-ups, demo and code.",
+                "applicationCategory": "DeveloperApplication",
+                "operatingSystem": "Web"
+            }
+        </script>
+
+        <title>DevShow — One link for your projects</title>
     </head>
     <body>
         <div id="root"></div>

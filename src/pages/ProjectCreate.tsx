@@ -11,6 +11,7 @@ import { api } from "../services/api";
 import { getApiErrorMessage } from "../services/errors";
 import type { Project } from "../services/projects";
 import { isValidOptionalUrl } from "../utils/format";
+import { updatePageMeta } from "../utils/seo";
 
 const MARKDOWN_PLACEHOLDER = `# Project Name
 
@@ -43,7 +44,11 @@ export function ProjectCreate() {
   );
 
   useEffect(() => {
-    document.title = "New project — DevShow";
+    updatePageMeta({
+      title: "New project — DevShow",
+      canonicalPath: "/projects/new",
+      noindex: true,
+    });
   }, []);
 
   useEffect(() => {

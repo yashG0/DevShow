@@ -27,6 +27,7 @@ import {
   getDisplayHostname,
   getProfileUrl,
 } from "../utils/format";
+import { SITE_URL, updatePageMeta } from "../utils/seo";
 
 type PublicMedia = {
   id: number;
@@ -98,21 +99,47 @@ export function PublicProfile() {
   useEffect(() => {
     if (!profile) {
       if (!loading) {
-        document.title = "Profile not found — DevShow";
+        updatePageMeta({
+          title: "Profile not found — DevShow",
+          description: "This developer profile could not be found on DevShow.",
+          canonicalPath: username ? `/dev/${username}` : "/dev",
+          noindex: true,
+        });
       }
       return;
     }
 
-    document.title = `${profile.display_name} (@${profile.username}) — DevShow`;
+    const description =
+      profile.bio?.replace(/\s+/g, " ").trim().slice(0, 155) ||
+      `Explore projects, write-ups, and links from ${profile.display_name} (@${profile.username}) on DevShow.`;
 
-    const metaDesc = document.querySelector('meta[name="description"]');
-    if (metaDesc) {
-      const description =
-        profile.bio?.replace(/\s+/g, " ").trim().slice(0, 155) ||
-        `Explore projects and work by ${profile.display_name} on DevShow.`;
-      metaDesc.setAttribute("content", description);
-    }
-  }, [profile, loading]);
+    const sameAs = [
+      profile.github_url,
+      profile.linkedin_url,
+      profile.website_url,
+    ].filter((link): link is string => Boolean(link));
+
+    updatePageMeta({
+      title: `${profile.display_name} (@${profile.username}) — DevShow`,
+      description,
+      canonicalPath: `/dev/${profile.username}`,
+      ogType: "profile",
+      ogImage: profile.avatar_path ? getMediaUrl(profile.avatar_path) : undefined,
+      ogImageAlt: `${profile.display_name} on DevShow`,
+      jsonLd: {
+        "@context": "https://schema.org",
+        "@type": "Person",
+        name: profile.display_name,
+        alternateName: `@${profile.username}`,
+        url: `${SITE_URL}/dev/${profile.username}`,
+        description,
+        ...(profile.avatar_path
+          ? { image: getMediaUrl(profile.avatar_path) }
+          : {}),
+        ...(sameAs.length > 0 ? { sameAs } : {}),
+      },
+    });
+  }, [profile, loading, username]);
 
   async function handleCopyLink() {
     if (!profile) return;
