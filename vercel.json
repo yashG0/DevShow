@@ -2,24 +2,10 @@
   "rewrites": [
     {
       "source": "/dev/:username/:slug",
-      "has": [
-        {
-          "type": "header",
-          "key": "user-agent",
-          "value": ".*([Ww]hats[Aa]pp|[Ff]acebook[Ee]xternal[Hh]it|[Ff]acebot|[Mm]eta-[Ee]xternal[Aa]gent|[Tt]witterbot|[Ll]inked[Ii]n[Bb]ot|[Ss]lackbot|[Dd]iscordbot|[Tt]elegram[Bb]ot|[Gg]ooglebot|[Bb]ingbot|[Aa]pplebot|[Pp]interest|[Rr]edditbot|[Ee]mbedly|[Qq]uora|[Vv][Kk][Ss]hare|[Ss]kype[Uu]ri[Pp]review|[Ss]ignal|[Kk]akao[Tt]alk|Line/|crawler|spider).*"
-        }
-      ],
       "destination": "/api/og?username=:username&slug=:slug"
     },
     {
       "source": "/dev/:username",
-      "has": [
-        {
-          "type": "header",
-          "key": "user-agent",
-          "value": ".*([Ww]hats[Aa]pp|[Ff]acebook[Ee]xternal[Hh]it|[Ff]acebot|[Mm]eta-[Ee]xternal[Aa]gent|[Tt]witterbot|[Ll]inked[Ii]n[Bb]ot|[Ss]lackbot|[Dd]iscordbot|[Tt]elegram[Bb]ot|[Gg]ooglebot|[Bb]ingbot|[Aa]pplebot|[Pp]interest|[Rr]edditbot|[Ee]mbedly|[Qq]uora|[Vv][Kk][Ss]hare|[Ss]kype[Uu]ri[Pp]review|[Ss]ignal|[Kk]akao[Tt]alk|Line/|crawler|spider).*"
-        }
-      ],
       "destination": "/api/og?username=:username"
     },
     {
