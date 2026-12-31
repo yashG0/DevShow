@@ -1,45 +1,84 @@
-import type { TextareaHTMLAttributes } from "react";
+import { useId, type TextareaHTMLAttributes } from "react";
 
 type TextareaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & {
   label?: string;
+  hint?: string;
   error?: string;
+  optional?: boolean;
 };
 
 export function Textarea({
   label,
+  hint,
   error,
+  optional = false,
   className = "",
   id,
   ...props
 }: TextareaProps) {
+  const generatedId = useId();
+  const textareaId = id ?? generatedId;
+  const errorId = `${textareaId}-error`;
+  const hintId = `${textareaId}-hint`;
+
+  const describedBy = [
+    error ? errorId : null,
+    hint && !error ? hintId : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return (
-    <div className="space-y-2">
+    <div className="space-y-1.5">
       {label && (
-        <label htmlFor={id} className="block text-sm font-medium">
-          {label}
-        </label>
+        <div className="flex items-baseline justify-between gap-2">
+          <label
+            htmlFor={textareaId}
+            className="block text-[13px] font-medium text-[var(--text-primary)]"
+          >
+            {label}
+          </label>
+          {optional && (
+            <span className="text-[11px] text-[var(--text-muted)]">
+              Optional
+            </span>
+          )}
+        </div>
       )}
 
       <textarea
-        id={id}
+        id={textareaId}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy || undefined}
         className={[
-          "min-h-32 w-full resize-y rounded-[var(--radius-md)]",
-          "border border-[var(--border)]",
-          "bg-[var(--surface)]",
-          "px-3.5 py-2.5",
+          "min-h-28 w-full resize-y rounded-[var(--radius-md)]",
+          "border",
+          error
+            ? "border-[var(--danger)] focus:border-[var(--danger)] focus:ring-[var(--danger)]/20"
+            : "border-[var(--border)] hover:border-[var(--border-strong)] focus:border-[var(--accent)] focus:ring-[var(--accent)]/20",
+          "bg-[var(--surface-elevated)]",
+          "px-3.5 py-2.5 text-sm leading-6",
           "text-[var(--text-primary)]",
           "placeholder:text-[var(--text-muted)]",
           "outline-none",
-          "transition",
-          "focus:border-[var(--accent)]",
+          "transition-[border-color,box-shadow,background-color] duration-150",
           "focus:ring-2",
-          "focus:ring-[var(--accent)]/20",
           className,
         ].join(" ")}
         {...props}
       />
 
-      {error && <p className="text-sm text-[var(--danger)]">{error}</p>}
+      {error ? (
+        <p id={errorId} className="text-xs text-[var(--danger)]">
+          {error}
+        </p>
+      ) : (
+        hint && (
+          <p id={hintId} className="text-xs text-[var(--text-muted)]">
+            {hint}
+          </p>
+        )
+      )}
     </div>
   );
 }

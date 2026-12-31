@@ -1,5 +1,13 @@
 import { api } from "./api";
 
+export type ProjectMedia = {
+  id: number;
+  project_id: number;
+  path: string;
+  alt: string | null;
+  position: number;
+};
+
 export type Project = {
   id: number;
   owner_id: number;
@@ -30,21 +38,25 @@ export async function toggleProjectPublish(projectId: number) {
   return response.data;
 }
 
-export type ProjectMedia = {
-  id: number;
-  project_id: number;
-  path: string;
-  alt: string | null;
-  position: number;
-};
-
-export async function uploadProjectMedia(projectId: number, file: File) {
+export async function uploadProjectMedia(
+  projectId: number,
+  file: File,
+  onProgress?: (percent: number) => void,
+) {
   const formData = new FormData();
   formData.append("file", file);
 
   const response = await api.post<ProjectMedia>(
     `/api/projects/${projectId}/media`,
     formData,
+    {
+      onUploadProgress: (event) => {
+        if (!onProgress || !event.total) {
+          return;
+        }
+        onProgress(Math.round((event.loaded * 100) / event.total));
+      },
+    },
   );
 
   return response.data;

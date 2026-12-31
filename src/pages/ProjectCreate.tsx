@@ -1,15 +1,30 @@
-import { useState, type FormEvent } from "react";
-import { ArrowLeft, Plus, X } from "lucide-react";
+import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
+import { ArrowLeft, ImagePlus, Plus, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import ReactMarkdown from "react-markdown";
+
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
+import { MarkdownContent } from "../components/ui/MarkdownContent";
 import { Textarea } from "../components/ui/Textarea";
-import { getApiErrorMessage } from "../services/errors";
+import { useToast } from "../components/ui/Toast";
 import { api } from "../services/api";
+import { getApiErrorMessage } from "../services/errors";
+import type { Project } from "../services/projects";
+import { isValidOptionalUrl } from "../utils/format";
+
+const MARKDOWN_PLACEHOLDER = `# Project Name
+
+A concise overview of what you built and the problem it solves.
+
+## Features
+
+- Key capability one
+- Key capability two
+- REST API and clean deployment`;
 
 export function ProjectCreate() {
   const navigate = useNavigate();
+  const { showToast } = useToast();
 
   const [title, setTitle] = useState("");
   const [tagline, setTagline] = useState("");
@@ -22,22 +37,52 @@ export function ProjectCreate() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [mobilePreview, setMobilePreview] = useState(false);
+
+  const isDirty = Boolean(
+    title || tagline || description || githubUrl || demoUrl || tech.length > 0,
+  );
+
+  useEffect(() => {
+    document.title = "New project — DevShow";
+  }, []);
+
+  useEffect(() => {
+    if (!isDirty) return;
+
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [isDirty]);
+
   function addTech() {
-    const value = techInput.trim();
+    const parts = techInput
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
 
-    if (!value || tech.includes(value)) {
-      return;
-    }
+    if (parts.length === 0) return;
 
-    setTech([...tech, value]);
+    setTech((current) => {
+      const next = [...current];
+      for (const part of parts) {
+        if (!next.includes(part)) {
+          next.push(part);
+        }
+      }
+      return next;
+    });
     setTechInput("");
   }
 
   function removeTech(value: string) {
-    setTech(tech.filter((item) => item !== value));
+    setTech((current) => current.filter((item) => item !== value));
   }
 
-  function handleTechKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+  function handleTechKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === "Enter" || event.key === ",") {
       event.preventDefault();
       addTech();
@@ -54,7 +99,7 @@ export function ProjectCreate() {
     }
 
     if (!tagline.trim()) {
-      setError("Project tagline is required.");
+      setError("A short tagline is required.");
       return;
     }
 
@@ -63,10 +108,20 @@ export function ProjectCreate() {
       return;
     }
 
+    if (!isValidOptionalUrl(githubUrl)) {
+      setError("GitHub repository URL must start with http:// or https://.");
+      return;
+    }
+
+    if (!isValidOptionalUrl(demoUrl)) {
+      setError("Live demo URL must start with http:// or https://.");
+      return;
+    }
+
     try {
       setLoading(true);
 
-      await api.post("/api/projects", {
+      const response = await api.post<Project>("/api/projects", {
         title: title.trim(),
         tagline: tagline.trim(),
         description_md: description.trim(),
@@ -75,73 +130,96 @@ export function ProjectCreate() {
         demo_url: demoUrl.trim() || null,
       });
 
-      navigate("/dashboard");
-    } catch (error) {
-      setError(getApiErrorMessage(error, "Unable to create your project."));
+      const createdId = response.data?.id;
+
+      showToast({
+        variant: "success",
+        title: "Project created",
+        message: createdId
+          ? "Saved as a draft. You can upload screenshots now."
+          : "Your project is now in your workspace.",
+      });
+
+      if (createdId) {
+        navigate(`/projects/${createdId}/edit`, { replace: true });
+      } else {
+        navigate("/dashboard", { replace: true });
+      }
+    } catch (err) {
+      setError(getApiErrorMessage(err, "Unable to create your project."));
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <main className="mx-auto max-w-4xl px-6 py-10 lg:px-8 lg:py-14">
+    <main className="mx-auto max-w-4xl px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
       <button
         type="button"
         onClick={() => navigate("/dashboard")}
-        className="inline-flex items-center gap-2 text-sm text-[var(--text-secondary)] transition-colors hover:text-[var(--text)]"
+        className="inline-flex items-center gap-1.5 text-sm text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
       >
         <ArrowLeft size={15} />
-        Workspace
+        Back to workspace
       </button>
 
-      <div className="mt-8">
-        <p className="font-mono text-xs uppercase tracking-[0.14em] text-[var(--accent)]">
+      <header className="mt-6 border-b border-[var(--border)] pb-6">
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--accent)]">
           New project
         </p>
 
-        <h1 className="mt-2 text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">
-          Show what you built.
+        <h1 className="mt-2 text-2xl font-semibold tracking-[-0.03em] sm:text-3xl">
+          Add a project to your showcase
         </h1>
 
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--text-secondary)]">
-          Add the details people need to understand your project and the
-          technologies behind it.
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--text-secondary)]">
+          New projects start as drafts so you can add screenshots and polish the
+          details before publishing.
         </p>
-      </div>
+      </header>
 
-      <form onSubmit={handleSubmit} className="mt-10">
+      <form onSubmit={handleSubmit} className="mt-8 space-y-10">
+        {/* Details */}
         <section>
           <SectionHeading
             number="01"
             title="Project details"
-            description="The basics visitors will see first."
+            description="Title, summary, and full Markdown description."
           />
 
-          <div className="mt-6 space-y-5">
+          <div className="mt-5 space-y-5">
             <Input
-              label="Title"
+              label="Project name"
               value={title}
               onChange={(event) => setTitle(event.target.value)}
-              placeholder="LinkPulse"
+              placeholder="StatusPage API"
               maxLength={150}
+              required
             />
 
             <Input
-              label="Tagline"
+              label="Short tagline"
               value={tagline}
               onChange={(event) => setTagline(event.target.value)}
-              placeholder="Website monitoring and uptime API"
+              placeholder="Uptime monitoring and public status page service"
+              hint="One clear sentence shown on your profile card."
               maxLength={255}
+              required
             />
 
             <div>
-              <label className="text-sm font-medium text-[var(--text)]">
-                Description
-              </label>
-            
-              {/* Mobile tabs */}
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <label className="text-[13px] font-medium text-[var(--text-primary)]">
+                  Detailed description
+                </label>
+                <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                  Markdown supported
+                </span>
+              </div>
+
+              {/* Mobile edit/preview tabs */}
               <div
-                className="mb-3 mt-2 grid grid-cols-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1 lg:hidden"
+                className="mb-3 grid grid-cols-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-0.5 lg:hidden"
                 role="tablist"
                 aria-label="Description editor"
               >
@@ -150,143 +228,54 @@ export function ProjectCreate() {
                   role="tab"
                   aria-selected={!mobilePreview}
                   onClick={() => setMobilePreview(false)}
-                  className={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+                  className={`rounded-[calc(var(--radius-md)-2px)] px-3 py-1.5 text-xs font-medium transition-colors ${
                     !mobilePreview
-                      ? "bg-[var(--background)] text-[var(--text)] shadow-sm"
-                      : "text-[var(--text-muted)] hover:text-[var(--text)]"
+                      ? "bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-[var(--shadow-xs)]"
+                      : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                   }`}
                 >
-                  Edit
+                  Write
                 </button>
-            
+
                 <button
                   type="button"
                   role="tab"
                   aria-selected={mobilePreview}
                   onClick={() => setMobilePreview(true)}
-                  className={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+                  className={`rounded-[calc(var(--radius-md)-2px)] px-3 py-1.5 text-xs font-medium transition-colors ${
                     mobilePreview
-                      ? "bg-[var(--background)] text-[var(--text)] shadow-sm"
-                      : "text-[var(--text-muted)] hover:text-[var(--text)]"
+                      ? "bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-[var(--shadow-xs)]"
+                      : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                   }`}
                 >
                   Preview
                 </button>
               </div>
-            
+
               <div className="grid gap-4 lg:grid-cols-2">
-                {/* Markdown editor */}
                 <div className={mobilePreview ? "hidden lg:block" : "block"}>
                   <Textarea
                     value={description}
                     onChange={(event) => setDescription(event.target.value)}
-                    placeholder={`# LinkPulse
-            
-            A website monitoring service built with Go and PostgreSQL.
-            
-            ## Features
-            
-            - Website health monitoring
-            - Uptime tracking
-            - REST API`}
-                    rows={16}
-                    className="h-[420px] resize-none"
+                    placeholder={MARKDOWN_PLACEHOLDER}
+                    rows={14}
+                    className="h-[360px] resize-none font-mono text-[13px] leading-6"
                   />
-            
-                  <p className="mt-2 text-xs text-[var(--text-muted)]">
-                    Markdown is supported.
-                  </p>
                 </div>
-            
-                {/* Live preview */}
+
                 <div className={mobilePreview ? "block" : "hidden lg:block"}>
-                  <div className="h-[420px] overflow-y-auto rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-5">
-                    <p className="mb-4 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
-                      Preview
+                  <div className="h-[360px] overflow-y-auto rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
+                    <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                      Live preview
                     </p>
-            
-                    <div className="prose-content">
-                      {description.trim() ? (
-                        <ReactMarkdown
-                          components={{
-                            h1: ({ children }) => (
-                              <h1 className="mb-4 text-2xl font-bold tracking-tight text-[var(--text)]">
-                                {children}
-                              </h1>
-                            ),
-            
-                            h2: ({ children }) => (
-                              <h2 className="mb-3 mt-7 text-xl font-semibold tracking-tight text-[var(--text)]">
-                                {children}
-                              </h2>
-                            ),
-            
-                            h3: ({ children }) => (
-                              <h3 className="mb-2 mt-6 text-lg font-semibold text-[var(--text)]">
-                                {children}
-                              </h3>
-                            ),
-            
-                            p: ({ children }) => (
-                              <p className="mb-4 leading-7 text-[var(--text-secondary)]">
-                                {children}
-                              </p>
-                            ),
-            
-                            ul: ({ children }) => (
-                              <ul className="mb-5 ml-5 list-disc space-y-2 pl-4 text-[var(--text-secondary)] marker:text-[var(--text-muted)]">
-                                {children}
-                              </ul>
-                            ),
-            
-                            ol: ({ children }) => (
-                              <ol className="mb-5 ml-5 list-decimal space-y-2 pl-4 text-[var(--text-secondary)] marker:text-[var(--text-muted)]">
-                                {children}
-                              </ol>
-                            ),
-            
-                            li: ({ children }) => (
-                              <li className="pl-1 leading-6">{children}</li>
-                            ),
-            
-                            strong: ({ children }) => (
-                              <strong className="font-semibold text-[var(--text)]">
-                                {children}
-                              </strong>
-                            ),
-            
-                            a: ({ children, href }) => (
-                              <a
-                                href={href}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="text-[var(--accent)] underline underline-offset-4"
-                              >
-                                {children}
-                              </a>
-                            ),
-            
-                            blockquote: ({ children }) => (
-                              <blockquote className="my-5 border-l-2 border-[var(--accent)] pl-4 italic text-[var(--text-muted)]">
-                                {children}
-                              </blockquote>
-                            ),
-            
-                            code: ({ children }) => (
-                              <code className="rounded border border-[var(--border)] bg-[var(--background)] px-1.5 py-0.5 font-mono text-[0.85em] text-[var(--text)]">
-                                {children}
-                              </code>
-                            ),
-                          }}
-                        >
-                          {description}
-                        </ReactMarkdown>
-                      ) : (
-                        <p className="text-sm text-[var(--text-muted)]">
-                          Your Markdown preview will appear here.
-                        </p>
-                      )}
-                    </div>
+
+                    {description.trim() ? (
+                      <MarkdownContent content={description} />
+                    ) : (
+                      <p className="text-sm text-[var(--text-muted)]">
+                        Your formatted description will appear here as you type.
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -294,32 +283,37 @@ export function ProjectCreate() {
           </div>
         </section>
 
-        <div className="my-10 border-t border-[var(--border)]" />
+        <div className="border-t border-[var(--border)]" />
 
+        {/* Technology */}
         <section>
           <SectionHeading
             number="02"
-            title="Technology"
-            description="Add the technologies used to build this project."
+            title="Technologies"
+            description="Add languages, frameworks, and tools used in this project."
           />
 
-          <div className="mt-6">
-            <div className="flex gap-2">
-              <Input
-                label="Tech stack"
-                value={techInput}
-                onChange={(event) => setTechInput(event.target.value)}
-                onKeyDown={handleTechKeyDown}
-                placeholder="Python, React, FastAPI..."
-              />
+          <div className="mt-5">
+            <div className="flex items-end gap-2">
+              <div className="min-w-0 flex-1">
+                <Input
+                  label="Tech stack"
+                  optional
+                  value={techInput}
+                  onChange={(event) => setTechInput(event.target.value)}
+                  onKeyDown={handleTechKeyDown}
+                  placeholder="TypeScript, React, FastAPI..."
+                  hint="Press Enter or comma to add multiple tags."
+                />
+              </div>
 
               <Button
                 type="button"
                 variant="secondary"
-                className="mt-7"
                 onClick={addTech}
+                className="mb-[22px] h-10 shrink-0"
               >
-                <Plus size={16} />
+                <Plus size={15} />
                 Add
               </Button>
             </div>
@@ -329,17 +323,16 @@ export function ProjectCreate() {
                 {tech.map((item) => (
                   <span
                     key={item}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 font-mono text-xs"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 font-mono text-xs text-[var(--text-secondary)]"
                   >
                     {item}
-
                     <button
                       type="button"
                       onClick={() => removeTech(item)}
-                      className="text-[var(--text-muted)] hover:text-[var(--text)]"
+                      className="rounded-full p-0.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
                       aria-label={`Remove ${item}`}
                     >
-                      <X size={13} />
+                      <X size={12} />
                     </button>
                   </span>
                 ))}
@@ -348,18 +341,20 @@ export function ProjectCreate() {
           </div>
         </section>
 
-        <div className="my-10 border-t border-[var(--border)]" />
+        <div className="border-t border-[var(--border)]" />
 
+        {/* Links */}
         <section>
           <SectionHeading
             number="03"
             title="Links"
-            description="Point visitors toward the source code and live project."
+            description="Connect visitors to the repository and live deployment."
           />
 
-          <div className="mt-6 space-y-5">
+          <div className="mt-5 grid gap-5 sm:grid-cols-2">
             <Input
               label="GitHub repository"
+              optional
               type="url"
               value={githubUrl}
               onChange={(event) => setGithubUrl(event.target.value)}
@@ -368,6 +363,7 @@ export function ProjectCreate() {
 
             <Input
               label="Live demo"
+              optional
               type="url"
               value={demoUrl}
               onChange={(event) => setDemoUrl(event.target.value)}
@@ -376,16 +372,32 @@ export function ProjectCreate() {
           </div>
         </section>
 
+        {/* Note about screenshots */}
+        <div className="flex items-start gap-3 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 text-xs leading-5 text-[var(--text-secondary)]">
+          <ImagePlus
+            size={16}
+            className="mt-0.5 shrink-0 text-[var(--accent)]"
+          />
+          <p>
+            <span className="font-medium text-[var(--text-primary)]">
+              Next step — Screenshots:
+            </span>{" "}
+            After creating this project, you'll be taken straight to the editor
+            where you can upload and reorder up to 5 screenshots (PNG, JPEG, or
+            WebP).
+          </p>
+        </div>
+
         {error && (
           <div
             role="alert"
-            className="mt-8 rounded-[var(--radius-md)] border border-[var(--danger)]/20 bg-[var(--danger)]/10 px-4 py-3 text-sm text-[var(--danger)]"
+            className="rounded-[var(--radius-md)] border border-[var(--danger)]/25 bg-[var(--danger-soft)] px-4 py-3 text-sm text-[var(--danger)]"
           >
             {error}
           </div>
         )}
 
-        <div className="mt-10 flex flex-col-reverse gap-3 border-t border-[var(--border)] pt-6 sm:flex-row sm:justify-end">
+        <div className="flex flex-col-reverse gap-2.5 border-t border-[var(--border)] pt-6 sm:flex-row sm:justify-end">
           <Button
             type="button"
             variant="secondary"
@@ -413,15 +425,16 @@ function SectionHeading({
   description: string;
 }) {
   return (
-    <div className="flex gap-4">
-      <span className="pt-1 font-mono text-xs text-[var(--text-muted)]">
+    <div className="flex gap-3.5">
+      <span className="pt-0.5 font-mono text-xs text-[var(--text-muted)]">
         {number}
       </span>
 
       <div>
-        <h2 className="text-lg font-semibold tracking-[-0.02em]">{title}</h2>
-
-        <p className="mt-1.5 text-sm leading-6 text-[var(--text-secondary)]">
+        <h2 className="text-base font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
+          {title}
+        </h2>
+        <p className="mt-1 text-sm text-[var(--text-secondary)]">
           {description}
         </p>
       </div>

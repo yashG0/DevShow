@@ -1,56 +1,73 @@
 import {
   ArrowUpRight,
+  Check,
+  Code2,
+  Copy,
   ExternalLink,
   Eye,
   FolderGit2,
+  Globe,
+  Pencil,
   Plus,
-  Terminal,
+  Search,
+  Trash2,
+  X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../auth/AuthProvider";
+import { Avatar } from "../components/ui/Avatar";
+import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
+import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { Spinner } from "../components/ui/Spinner";
+import { useToast } from "../components/ui/Toast";
+import { api, getMediaUrl } from "../services/api";
 import { getApiErrorMessage } from "../services/errors";
-import { getProjects, type Project } from "../services/projects";
+import {
+  getProjects,
+  toggleProjectPublish,
+  type Project,
+} from "../services/projects";
+import {
+  copyTextToClipboard,
+  formatRelativeDate,
+  getProfileUrl,
+} from "../utils/format";
+
+type StatusFilter = "all" | "published" | "draft";
 
 export function Dashboard() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const { showToast } = useToast();
 
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [copiedLink, setCopiedLink] = useState(false);
 
-  const initials =
-    user?.display_name
-      ?.split(" ")
-      .filter(Boolean)
-      .map((part) => part[0])
-      .slice(0, 2)
-      .join("")
-      .toUpperCase() || "?";
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
-  const totalViews = projects.reduce(
-    (total, project) => total + project.view_count,
-    0,
-  );
+  const [projectToDelete, setProjectToDelete] = useState<Project | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [togglingId, setTogglingId] = useState<number | null>(null);
 
-  const publishedProjects = projects.filter(
-    (project) => project.is_published,
-  ).length;
+  useEffect(() => {
+    document.title = "Workspace — DevShow";
+  }, []);
 
   useEffect(() => {
     async function loadProjects() {
       try {
         setLoading(true);
         setError("");
-
         const data = await getProjects();
         setProjects(data);
-      } catch (error) {
-        setError(getApiErrorMessage(error, "Unable to load your projects."));
+      } catch (err) {
+        setError(getApiErrorMessage(err, "Unable to load your projects."));
       } finally {
         setLoading(false);
       }
@@ -59,357 +76,660 @@ export function Dashboard() {
     loadProjects();
   }, []);
 
+  const totalViews = useMemo(
+    () => projects.reduce((total, project) => total + project.view_count, 0),
+    [projects],
+  );
+
+  const publishedCount = useMemo(
+    () => projects.filter((project) => project.is_published).length,
+    [projects],
+  );
+
+  const draftCount = projects.length - publishedCount;
+
+  const profileCompletion = useMemo(() => {
+    const checks = [
+      Boolean(user?.bio?.trim()),
+      Boolean(user?.github_url || user?.linkedin_url || user?.website_url),
+      projects.length > 0,
+      publishedCount > 0,
+    ];
+    const done = checks.filter(Boolean).length;
+    return Math.round((done / checks.length) * 100);
+  }, [user, projects.length, publishedCount]);
+
+  const filteredProjects = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+
+    return projects
+      .filter((project) => {
+        if (statusFilter === "published" && !project.is_published) return false;
+        if (statusFilter === "draft" && project.is_published) return false;
+        if (!query) return true;
+
+        return (
+          project.title.toLowerCase().includes(query) ||
+          project.tagline.toLowerCase().includes(query) ||
+          project.tech.some((tag) => tag.toLowerCase().includes(query))
+        );
+      })
+      .sort(
+        (a, b) =>
+          new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime(),
+      );
+  }, [projects, searchQuery, statusFilter]);
+
+  async function handleCopyProfileLink() {
+    if (!user?.username) return;
+    const ok = await copyTextToClipboard(getProfileUrl(user.username));
+    if (ok) {
+      setCopiedLink(true);
+      showToast({
+        variant: "success",
+        title: "Profile link copied",
+        message: getProfileUrl(user.username),
+      });
+      window.setTimeout(() => setCopiedLink(false), 2000);
+    } else {
+      showToast({
+        variant: "error",
+        title: "Couldn't copy link",
+        message: "Copy the URL manually from your browser.",
+      });
+    }
+  }
+
+  async function handleTogglePublish(project: Project) {
+    try {
+      setTogglingId(project.id);
+      const updated = await toggleProjectPublish(project.id);
+      setProjects((current) =>
+        current.map((item) => (item.id === updated.id ? updated : item)),
+      );
+      showToast({
+        variant: "success",
+        title: updated.is_published ? "Project published" : "Moved to drafts",
+        message: updated.is_published
+          ? `${updated.title} is now visible on your public profile.`
+          : `${updated.title} is hidden from your public profile.`,
+      });
+    } catch (err) {
+      showToast({
+        variant: "error",
+        title: "Status update failed",
+        message: getApiErrorMessage(err, "Unable to update project status."),
+      });
+    } finally {
+      setTogglingId(null);
+    }
+  }
+
+  async function handleConfirmDelete() {
+    if (!projectToDelete) return;
+
+    try {
+      setDeleting(true);
+      await api.delete(`/api/projects/${projectToDelete.id}`);
+      setProjects((current) =>
+        current.filter((item) => item.id !== projectToDelete.id),
+      );
+      showToast({
+        variant: "success",
+        title: "Project deleted",
+        message: `"${projectToDelete.title}" has been removed.`,
+      });
+      setProjectToDelete(null);
+    } catch (err) {
+      showToast({
+        variant: "error",
+        title: "Delete failed",
+        message: getApiErrorMessage(err, "Unable to delete this project."),
+      });
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  const hasFilters = Boolean(searchQuery.trim()) || statusFilter !== "all";
+  const publicUrlPath = user?.username ? `/dev/${user.username}` : "";
+
   return (
-    <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
-      {/* Developer identity */}
-      <section>
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex min-w-0 items-start gap-3 sm:gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--accent)] text-base font-semibold text-[var(--accent-foreground)] sm:h-14 sm:w-14 sm:rounded-2xl sm:text-lg">
-              {initials}
-            </div>
+    <main className="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
+      {/* Workspace header */}
+      <section className="border-b border-[var(--border)] pb-7">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+          <div className="flex min-w-0 items-start gap-4">
+            <Avatar
+              name={user?.display_name ?? "Developer"}
+              src={user?.avatar_path}
+              size="lg"
+              rounded="xl"
+            />
 
             <div className="min-w-0">
-              <div className="flex items-center gap-2 font-mono text-[9px] uppercase tracking-[0.15em] text-[var(--text-muted)] sm:text-[10px]">
-                <Terminal size={11} />
-                01 / Workspace
-              </div>
-
-              <h1 className="mt-1.5 text-[1.7rem] font-semibold leading-tight tracking-[-0.045em] sm:mt-2 sm:text-4xl">
-                {user?.display_name}
-              </h1>
-
-              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-                <p className="font-mono text-xs text-[var(--text-secondary)] sm:text-sm">
-                  @{user?.username}
-                </p>
-
-                <span className="inline-flex items-center gap-1 font-mono text-[8px] uppercase tracking-[0.08em] text-[var(--success)] sm:text-[9px]">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-2xl font-semibold tracking-[-0.03em] text-[var(--text-primary)] sm:text-3xl">
+                  {user?.display_name}
+                </h1>
+                <Badge variant="success">
                   <span className="h-1.5 w-1.5 rounded-full bg-[var(--success)]" />
-                  Profile live
-                </span>
+                  Live
+                </Badge>
               </div>
 
-              <p className="mt-2 max-w-2xl whitespace-pre-line text-sm leading-5 text-[var(--text-secondary)] sm:mt-3 sm:leading-6">
-                {user?.bio ||
-                  "Build something worth showing. Your developer profile and projects will live here."}
-              </p>
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-muted)]">
+                <span className="font-mono">@{user?.username}</span>
+
+                {publicUrlPath && (
+                  <Link
+                    to={publicUrlPath}
+                    className="inline-flex items-center gap-1 font-mono text-[var(--text-secondary)] transition-colors hover:text-[var(--accent)]"
+                  >
+                    <Globe size={11} />
+                    {publicUrlPath}
+                  </Link>
+                )}
+              </div>
+
+              {user?.bio ? (
+                <p className="mt-2.5 max-w-2xl line-clamp-2 text-sm leading-6 text-[var(--text-secondary)]">
+                  {user.bio}
+                </p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => navigate("/profile")}
+                  className="mt-2 text-xs font-medium text-[var(--accent)] hover:underline hover:underline-offset-4"
+                >
+                  Add a short bio to introduce yourself →
+                </button>
+              )}
+
+              {(user?.github_url || user?.linkedin_url || user?.website_url) && (
+                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                  {user.github_url && (
+                    <ProfileLink label="GitHub" href={user.github_url} />
+                  )}
+                  {user.linkedin_url && (
+                    <ProfileLink label="LinkedIn" href={user.linkedin_url} />
+                  )}
+                  {user.website_url && (
+                    <ProfileLink label="Website" href={user.website_url} />
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
-          {/* Actions */}
-          <div className="mt-4 grid grid-cols-2 gap-2 sm:mt-0 sm:flex sm:flex-row lg:shrink-0">
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleCopyProfileLink}
+            >
+              {copiedLink ? (
+                <Check size={14} className="text-[var(--success)]" />
+              ) : (
+                <Copy size={14} />
+              )}
+              {copiedLink ? "Copied" : "Copy link"}
+            </Button>
+
             <Button
               variant="secondary"
               size="sm"
               onClick={() => navigate("/profile")}
-              className="w-full sm:w-auto"
             >
+              <Pencil size={13} />
               Edit profile
             </Button>
-          
+
             <Button
               size="sm"
               onClick={() => navigate(`/dev/${user?.username}`)}
-              className="w-full sm:w-auto"
             >
-              Public profile
+              View profile
               <ArrowUpRight size={14} />
             </Button>
           </div>
         </div>
+      </section>
 
-        {/* Social links */}
-        <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[var(--border)] pb-5 sm:mt-6 sm:gap-x-5 sm:pb-7">
-          {user?.github_url && (
-            <ProfileLink label="GitHub" href={user.github_url} />
-          )}
+      {/* Real overview metrics */}
+      <section aria-label="Workspace overview" className="mt-6">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <MetricCard
+            label="Total projects"
+            value={loading ? "—" : String(projects.length)}
+            sub={
+              loading
+                ? ""
+                : draftCount > 0
+                  ? `${draftCount} draft${draftCount === 1 ? "" : "s"}`
+                  : "All published"
+            }
+          />
+          <MetricCard
+            label="Published"
+            value={loading ? "—" : String(publishedCount)}
+            sub="Visible publicly"
+          />
+          <MetricCard
+            label="Public views"
+            value={loading ? "—" : String(totalViews)}
+            sub="Across all projects"
+          />
+          <div className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-elevated)] p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-[var(--text-muted)]">
+                Profile readiness
+              </p>
+              <span className="font-mono text-xs font-semibold text-[var(--text-primary)]">
+                {profileCompletion}%
+              </span>
+            </div>
 
-          {user?.linkedin_url && (
-            <ProfileLink label="LinkedIn" href={user.linkedin_url} />
-          )}
+            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface)]">
+              <div
+                className="h-full rounded-full bg-[var(--accent)] transition-[width] duration-300"
+                style={{ width: `${profileCompletion}%` }}
+              />
+            </div>
 
-          {user?.website_url && (
-            <ProfileLink label="Website" href={user.website_url} />
-          )}
-
-          {!user?.github_url &&
-            !user?.linkedin_url &&
-            !user?.website_url && (
-              <button
-                type="button"
-                onClick={() => navigate("/profile")}
-                className="text-sm text-[var(--accent)] hover:text-[var(--accent-hover)]"
-              >
-                Add your developer links →
-              </button>
-            )}
+            <p className="mt-2.5 text-[11px] text-[var(--text-muted)]">
+              {profileCompletion === 100 ? (
+                "Profile is complete"
+              ) : (
+                <Link
+                  to={!user?.bio || (!user?.github_url && !user?.linkedin_url && !user?.website_url) ? "/profile" : "/projects/new"}
+                  className="font-medium text-[var(--accent)] hover:underline hover:underline-offset-2"
+                >
+                  {!user?.bio
+                    ? "Add a bio →"
+                    : !user?.github_url && !user?.linkedin_url && !user?.website_url
+                      ? "Add developer links →"
+                      : projects.length === 0
+                        ? "Add your first project →"
+                        : "Publish a project →"}
+                </Link>
+              )}
+            </p>
+          </div>
         </div>
       </section>
 
-      {/* Analytics */}
-      {!loading && !error && projects.length > 0 && (
-        <section className="mt-7 sm:mt-10">
-          <div className="mb-4 sm:mb-5">
-            <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-[var(--text-muted)] sm:text-[10px]">
-              01 / Overview
-            </p>
-
-            <h2 className="mt-1 text-xl font-semibold tracking-[-0.035em] sm:mt-1.5 sm:text-2xl">
-              Analytics
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 transition-colors hover:border-[var(--border-strong)] sm:rounded-[var(--radius-lg)] sm:p-5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--text-muted)] sm:gap-2 sm:text-[10px] sm:tracking-[0.12em]">
-                  <Eye size={12} />
-                  <span className="truncate">Public views</span>
-                </div>
-
-                <span className="hidden font-mono text-[10px] text-[var(--text-muted)] sm:block">
-                  / traffic
-                </span>
-              </div>
-
-              <p className="mt-2.5 text-[1.7rem] font-semibold tracking-[-0.04em] sm:mt-4 sm:text-3xl">
-                {totalViews}
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3.5 transition-colors hover:border-[var(--border-strong)] sm:rounded-[var(--radius-lg)] sm:p-5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--text-muted)] sm:gap-2 sm:text-[10px] sm:tracking-[0.12em]">
-                  <FolderGit2 size={12} />
-                  <span>Published</span>
-                </div>
-
-                <span className="hidden font-mono text-[10px] text-[var(--text-muted)] sm:block">
-                  / projects
-                </span>
-              </div>
-
-              <p className="mt-2.5 text-[1.7rem] font-semibold tracking-[-0.04em] sm:mt-4 sm:text-3xl">
-                {publishedProjects}
-              </p>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Projects */}
-      <section className="mt-8 sm:mt-10">
-        <div className="flex flex-col gap-3 border-b border-[var(--border)] pb-4 sm:flex-row sm:items-end sm:justify-between sm:gap-4 sm:pb-5">
+      {/* Projects section */}
+      <section className="mt-9">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-[var(--text-muted)] sm:text-[10px]">
-              02 / Projects
-            </p>
-
-            <h2 className="mt-1 text-xl font-semibold tracking-[-0.035em] sm:mt-1.5 sm:text-2xl">
-              Your work
+            <h2 className="text-lg font-semibold tracking-[-0.02em] text-[var(--text-primary)] sm:text-xl">
+              Projects
             </h2>
-
-            <p className="mt-1 text-xs text-[var(--text-muted)] sm:mt-1.5 sm:text-sm">
-              Your projects, technologies and things you've built.
+            <p className="mt-1 text-sm text-[var(--text-secondary)]">
+              Create, organize, and publish the projects shown on your profile.
             </p>
           </div>
 
-          <Button
-            size="sm"
-            onClick={() => navigate("/projects/new")}
-            className="w-full sm:w-auto"
-          >
+          <Button onClick={() => navigate("/projects/new")} className="w-full sm:w-auto">
             <Plus size={15} />
             New project
           </Button>
         </div>
 
+        {/* Filters & search */}
+        {!loading && !error && projects.length > 0 && (
+          <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div
+              role="tablist"
+              aria-label="Filter projects"
+              className="inline-flex w-full rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-0.5 sm:w-auto"
+            >
+              {(
+                [
+                  { id: "all", label: `All (${projects.length})` },
+                  { id: "published", label: `Published (${publishedCount})` },
+                  { id: "draft", label: `Drafts (${draftCount})` },
+                ] as const
+              ).map((tab) => {
+                const active = statusFilter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setStatusFilter(tab.id)}
+                    className={[
+                      "flex-1 rounded-[calc(var(--radius-md)-2px)] px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors sm:flex-initial",
+                      active
+                        ? "bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-[var(--shadow-xs)]"
+                        : "text-[var(--text-muted)] hover:text-[var(--text-primary)]",
+                    ].join(" ")}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="relative w-full sm:w-64">
+              <Search
+                size={14}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Search title or tech..."
+                aria-label="Search projects"
+                className="h-9 w-full rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] pl-9 pr-8 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none transition-colors hover:border-[var(--border-strong)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  aria-label="Clear search"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Loading state */}
         {loading && (
-          <div className="flex min-h-52 items-center justify-center">
+          <div className="mt-6 flex min-h-56 items-center justify-center rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-elevated)]">
             <Spinner size="lg" />
           </div>
         )}
 
+        {/* Error state */}
         {!loading && error && (
           <div
             role="alert"
-            className="mt-5 rounded-[var(--radius-md)] border border-[var(--danger)]/20 bg-[var(--danger)]/10 px-4 py-3 text-sm text-[var(--danger)]"
+            className="mt-6 rounded-[var(--radius-lg)] border border-[var(--danger)]/25 bg-[var(--danger-soft)] px-4 py-3.5 text-sm text-[var(--danger)]"
           >
             {error}
           </div>
         )}
 
+        {/* True empty state */}
         {!loading && !error && projects.length === 0 && (
-          <div className="mt-5 flex min-h-56 items-center justify-center rounded-[var(--radius-lg)] border border-dashed border-[var(--border)] bg-[var(--surface)] px-6 py-12 text-center">
-            <div>
-              <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--border)] text-[var(--text-muted)]">
-                <FolderGit2 size={18} />
-              </div>
+          <div className="mt-6 flex flex-col items-center justify-center rounded-[var(--radius-xl)] border border-dashed border-[var(--border-strong)] bg-[var(--surface)]/60 px-6 py-16 text-center">
+            <div className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--accent)]">
+              <FolderGit2 size={20} />
+            </div>
 
-              <h3 className="mt-5 text-base font-semibold">
-                No projects yet
-              </h3>
+            <h3 className="mt-5 text-lg font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+              Your showcase starts here.
+            </h3>
 
-              <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-[var(--text-secondary)]">
-                Your projects will appear here once you create your first one.
-              </p>
+            <p className="mt-2 max-w-sm text-sm leading-6 text-[var(--text-secondary)]">
+              Add your first project to give visitors a look at what you've
+              built.
+            </p>
+
+            <div className="mt-6">
+              <Button onClick={() => navigate("/projects/new")}>
+                <Plus size={15} />
+                Add your first project
+              </Button>
             </div>
           </div>
         )}
 
-        {!loading && !error && projects.length > 0 && (
-          <div className="mt-5 divide-y divide-[var(--border)] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] sm:mt-6">
-            {projects.map((project, index) => (
+        {/* Filtered empty state */}
+        {!loading &&
+          !error &&
+          projects.length > 0 &&
+          filteredProjects.length === 0 && (
+            <div className="mt-5 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] px-6 py-12 text-center">
+              <p className="text-sm font-medium text-[var(--text-primary)]">
+                No matching projects
+              </p>
+              <p className="mt-1 text-xs text-[var(--text-muted)]">
+                Try adjusting your search query or status filter.
+              </p>
+              {hasFilters && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="mt-4"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setStatusFilter("all");
+                  }}
+                >
+                  Clear filters
+                </Button>
+              )}
+            </div>
+          )}
+
+        {/* Project list */}
+        {!loading && !error && filteredProjects.length > 0 && (
+          <div className="mt-4 divide-y divide-[var(--border)] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-elevated)]">
+            {filteredProjects.map((project) => (
               <ProjectRow
                 key={project.id}
                 project={project}
-                index={index + 1}
+                toggling={togglingId === project.id}
                 onOpen={() => navigate(`/projects/${project.id}`)}
+                onEdit={() => navigate(`/projects/${project.id}/edit`)}
+                onTogglePublish={() => handleTogglePublish(project)}
+                onDelete={() => setProjectToDelete(project)}
               />
             ))}
           </div>
         )}
       </section>
+
+      <ConfirmDialog
+        open={projectToDelete !== null}
+        title="Delete project"
+        description={
+          projectToDelete
+            ? `Are you sure you want to delete "${projectToDelete.title}"? This will remove the project and all of its screenshots permanently.`
+            : ""
+        }
+        confirmLabel="Delete project"
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setProjectToDelete(null)}
+      />
     </main>
+  );
+}
+
+function MetricCard({
+  label,
+  value,
+  sub,
+}: {
+  label: string;
+  value: string;
+  sub: string;
+}) {
+  return (
+    <div className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-elevated)] p-4">
+      <p className="text-xs font-medium text-[var(--text-muted)]">{label}</p>
+      <p className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-[var(--text-primary)] tabular-nums sm:text-[1.7rem]">
+        {value}
+      </p>
+      {sub && (
+        <p className="mt-1 text-[11px] text-[var(--text-muted)]">{sub}</p>
+      )}
+    </div>
   );
 }
 
 function ProjectRow({
   project,
-  index,
+  toggling,
   onOpen,
+  onEdit,
+  onTogglePublish,
+  onDelete,
 }: {
   project: Project;
-  index: number;
+  toggling: boolean;
   onOpen: () => void;
+  onEdit: () => void;
+  onTogglePublish: () => void;
+  onDelete: () => void;
 }) {
+  const coverMedia = [...(project.media ?? [])].sort(
+    (a, b) => a.position - b.position,
+  )[0];
+  const visibleTech = project.tech.slice(0, 5);
+  const extraTechCount = project.tech.length - visibleTech.length;
+  const updatedLabel = formatRelativeDate(project.updated_at);
+
   return (
-    <article className="group p-3.5 transition-colors hover:bg-[var(--surface-hover)] sm:p-6">
-      {/* Header */}
-      <div className="flex items-start gap-3">
-        <span className="shrink-0 pt-1 font-mono text-[9px] text-[var(--text-muted)] sm:text-[10px]">
-          {String(index).padStart(2, "0")}
-        </span>
-
-        <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={onOpen}
-                  className="max-w-full text-left text-base font-semibold tracking-[-0.02em] transition-colors hover:text-[var(--accent)] sm:text-lg"
-                >
-                  {project.title}
-                </button>
-
-                <span
-                  className={[
-                    "rounded-full border px-1.5 py-0.5 text-[9px] font-medium sm:px-2 sm:text-[11px]",
-                    project.is_published
-                      ? "border-[var(--success)]/25 bg-[var(--success)]/10 text-[var(--success)]"
-                      : "border-[var(--border)] text-[var(--text-muted)]",
-                  ].join(" ")}
-                >
-                  {project.is_published ? "Published" : "Draft"}
-                </span>
-              </div>
-
-              <p className="mt-1.5 text-xs leading-5 text-[var(--text-secondary)] sm:mt-2 sm:text-sm sm:leading-6">
-                {project.tagline}
-              </p>
-            </div>
-
-            {/* Open */}
-            <button
-              type="button"
-              onClick={onOpen}
-              className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--accent)] sm:text-sm"
-            >
-              Open
-              <ArrowUpRight
-                size={13}
-                className="transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-              />
-            </button>
+    <article className="group flex flex-col gap-4 p-4 transition-colors hover:bg-[var(--surface)]/70 sm:flex-row sm:items-start sm:p-5">
+      {/* Thumbnail */}
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={`Open ${project.title}`}
+        className="relative aspect-[16/9] w-full shrink-0 overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] text-left transition-colors hover:border-[var(--border-strong)] sm:w-36"
+      >
+        {coverMedia ? (
+          <img
+            src={getMediaUrl(coverMedia.path)}
+            alt={coverMedia.alt || `${project.title} preview`}
+            loading="lazy"
+            className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+          />
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-[var(--text-muted)]">
+            <Code2 size={18} strokeWidth={1.6} />
+            <span className="font-mono text-[10px]">No image</span>
           </div>
+        )}
+      </button>
 
-          {/* Tech */}
-          {project.tech.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-1.5 sm:mt-5">
-              {project.tech.map((item) => (
-                <span
-                  key={item}
-                  className="rounded-md border border-[var(--border)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--text-secondary)] transition-colors group-hover:border-[var(--border-strong)] sm:px-2 sm:py-1 sm:text-[11px]"
-                >
-                  {item}
-                </span>
-              ))}
-            </div>
+      {/* Main details */}
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onOpen}
+            className="text-left text-base font-semibold tracking-[-0.015em] text-[var(--text-primary)] transition-colors hover:text-[var(--accent)]"
+          >
+            {project.title}
+          </button>
+
+          <Badge variant={project.is_published ? "success" : "default"}>
+            {project.is_published ? "Published" : "Draft"}
+          </Badge>
+        </div>
+
+        <p className="mt-1 line-clamp-2 text-sm leading-5 text-[var(--text-secondary)]">
+          {project.tagline}
+        </p>
+
+        {project.tech.length > 0 && (
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {visibleTech.map((item) => (
+              <span
+                key={item}
+                className="rounded border border-[var(--border)] bg-[var(--background)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]"
+              >
+                {item}
+              </span>
+            ))}
+            {extraTechCount > 0 && (
+              <span className="rounded border border-[var(--border)] bg-[var(--background)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-muted)]">
+                +{extraTechCount}
+              </span>
+            )}
+          </div>
+        )}
+
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--text-muted)]">
+          <span className="inline-flex items-center gap-1 tabular-nums">
+            <Eye size={12} />
+            {project.view_count} {project.view_count === 1 ? "view" : "views"}
+          </span>
+
+          {updatedLabel && <span>Updated {updatedLabel}</span>}
+
+          {project.github_url && (
+            <a
+              href={project.github_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+            >
+              GitHub
+              <ExternalLink size={11} />
+            </a>
           )}
 
-          {/* Metadata */}
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)]/70 pt-3 sm:mt-5 sm:gap-4 sm:pt-4">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:gap-x-5">
-              <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-[var(--text-muted)] sm:text-[11px]">
-                <Eye size={12} />
-                {project.view_count} views
-              </span>
-
-              {project.github_url && (
-                <a
-                  href={project.github_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={(event) => event.stopPropagation()}
-                  className="inline-flex items-center gap-1.5 font-mono text-[10px] text-[var(--text-secondary)] transition-colors hover:text-[var(--text)] sm:text-[11px]"
-                >
-                  GitHub
-                  <ExternalLink size={11} />
-                </a>
-              )}
-
-              {project.demo_url && (
-                <a
-                  href={project.demo_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={(event) => event.stopPropagation()}
-                  className="inline-flex items-center gap-1.5 font-mono text-[10px] text-[var(--text-secondary)] transition-colors hover:text-[var(--text)] sm:text-[11px]"
-                >
-                  Demo
-                  <ExternalLink size={11} />
-                </a>
-              )}
-            </div>
-
-            <span className="hidden font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--text-muted)] sm:block">
-              project/{String(index).padStart(2, "0")}
-            </span>
-          </div>
+          {project.demo_url && (
+            <a
+              href={project.demo_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+            >
+              Demo
+              <ExternalLink size={11} />
+            </a>
+          )}
         </div>
+      </div>
+
+      {/* Actions */}
+      <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--border)] pt-3 sm:shrink-0 sm:flex-nowrap sm:border-0 sm:pt-0">
+        <Button
+          variant="ghost"
+          size="sm"
+          loading={toggling}
+          onClick={onTogglePublish}
+          className="text-xs"
+        >
+          {project.is_published ? "Unpublish" : "Publish"}
+        </Button>
+
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={onEdit}
+          aria-label={`Edit ${project.title}`}
+        >
+          <Pencil size={13} />
+          Edit
+        </Button>
+
+        <button
+          type="button"
+          onClick={onDelete}
+          aria-label={`Delete ${project.title}`}
+          className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-md)] border border-transparent text-[var(--text-muted)] transition-colors hover:border-[var(--danger)]/20 hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--danger)]/40"
+        >
+          <Trash2 size={14} />
+        </button>
       </div>
     </article>
   );
 }
 
-function ProfileLink({
-  label,
-  href,
-}: {
-  label: string;
-  href: string;
-}) {
+function ProfileLink({ label, href }: { label: string; href: string }) {
   return (
     <a
       href={href}
       target="_blank"
-      rel="noreferrer"
-      className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)] transition-colors hover:text-[var(--text)] sm:text-sm"
+      rel="noopener noreferrer"
+      className="inline-flex items-center gap-1 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
     >
       {label}
-      <ExternalLink size={12} className="opacity-50" />
+      <ExternalLink size={11} className="text-[var(--text-muted)]" />
     </a>
   );
 }

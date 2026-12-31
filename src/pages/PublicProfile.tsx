@@ -1,10 +1,36 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowUpRight, Code2, ExternalLink, Globe } from "lucide-react";
-import { useNavigate, useParams } from "react-router-dom";
+import {
+  ArrowUpRight,
+  Check,
+  Code2,
+  Copy,
+  ExternalLink,
+  Eye,
+  Globe,
+  Link2,
+  Pencil,
+} from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 
+import { useAuth } from "../auth/AuthProvider";
+import { Avatar } from "../components/ui/Avatar";
+import { Button } from "../components/ui/Button";
 import { Spinner } from "../components/ui/Spinner";
-import { api } from "../services/api";
+import { useToast } from "../components/ui/Toast";
+import { api, getMediaUrl } from "../services/api";
 import { getApiErrorMessage } from "../services/errors";
+import {
+  copyTextToClipboard,
+  getDisplayHostname,
+  getProfileUrl,
+} from "../utils/format";
+
+type PublicMedia = {
+  id: number;
+  path: string;
+  alt: string | null;
+  position: number;
+};
 
 type PublicProject = {
   id: number;
@@ -16,6 +42,7 @@ type PublicProject = {
   github_url: string | null;
   demo_url: string | null;
   view_count: number;
+  media?: PublicMedia[];
 };
 
 type PublicDeveloper = {
@@ -32,10 +59,13 @@ type PublicDeveloper = {
 export function PublicProfile() {
   const { username } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const { showToast } = useToast();
 
   const [profile, setProfile] = useState<PublicDeveloper | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     async function loadProfile() {
@@ -48,9 +78,10 @@ export function PublicProfile() {
         );
 
         setProfile(response.data);
-      } catch (error) {
+      } catch (err) {
+        setProfile(null);
         setError(
-          getApiErrorMessage(error, "Unable to load this developer profile."),
+          getApiErrorMessage(err, "Unable to load this developer profile."),
         );
       } finally {
         setLoading(false);
@@ -59,6 +90,46 @@ export function PublicProfile() {
 
     loadProfile();
   }, [username]);
+
+  useEffect(() => {
+    if (!profile) {
+      if (!loading) {
+        document.title = "Profile not found — DevShow";
+      }
+      return;
+    }
+
+    document.title = `${profile.display_name} (@${profile.username}) — DevShow`;
+
+    const metaDesc = document.querySelector('meta[name="description"]');
+    if (metaDesc) {
+      const description =
+        profile.bio?.replace(/\s+/g, " ").trim().slice(0, 155) ||
+        `Explore projects and work by ${profile.display_name} on DevShow.`;
+      metaDesc.setAttribute("content", description);
+    }
+  }, [profile, loading]);
+
+  async function handleCopyLink() {
+    if (!profile) return;
+    const url = getProfileUrl(profile.username);
+    const ok = await copyTextToClipboard(url);
+    if (ok) {
+      setCopied(true);
+      showToast({
+        variant: "success",
+        title: "Profile link copied",
+        message: url,
+      });
+      window.setTimeout(() => setCopied(false), 2000);
+    } else {
+      showToast({
+        variant: "error",
+        title: "Couldn't copy link",
+        message: "Copy the URL from your browser address bar.",
+      });
+    }
+  }
 
   if (loading) {
     return (
@@ -70,99 +141,128 @@ export function PublicProfile() {
 
   if (!profile) {
     return (
-      <main className="mx-auto max-w-4xl px-6 py-16 lg:px-8">
-        <div className="rounded-[var(--radius-lg)] border border-[var(--danger)]/20 bg-[var(--danger)]/10 p-6 text-sm text-[var(--danger)]">
-          {error || "Developer profile not found."}
+      <main className="mx-auto max-w-4xl px-5 py-16 sm:px-6 lg:px-8">
+        <div className="rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface)] px-6 py-14 text-center">
+          <p className="font-mono text-xs uppercase tracking-[0.14em] text-[var(--text-muted)]">
+            404
+          </p>
+          <h1 className="mt-2 text-2xl font-semibold text-[var(--text-primary)]">
+            Developer profile not found
+          </h1>
+          <p className="mx-auto mt-2 max-w-md text-sm text-[var(--text-secondary)]">
+            {error || `We couldn't find a profile for @${username}.`}
+          </p>
+          <div className="mt-6">
+            <Button variant="secondary" onClick={() => navigate("/")}>
+              Back to home
+            </Button>
+          </div>
         </div>
       </main>
     );
   }
 
-  const initials = profile.display_name
-    .trim()
-    .split(/\s+/)
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
+  const isOwner = user?.username === profile.username;
+  const hasAnyMedia = profile.projects.some(
+    (project) => (project.media?.length ?? 0) > 0,
+  );
 
   return (
-    <main className="mx-auto max-w-5xl px-6 py-10 lg:px-8 lg:py-16">
+    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 lg:py-16">
       {/* Developer header */}
-      <section className="border-b border-[var(--border)] pb-12">
-        <div className="flex flex-col gap-7 sm:flex-row sm:items-start">
-          {/* Avatar */}
-          <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-2xl font-semibold">
-            {profile.avatar_path ? (
-              <img
-                src={profile.avatar_path}
-                alt={profile.display_name}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              initials
-            )}
-          </div>
+      <header className="border-b border-[var(--border)] pb-10 sm:pb-12">
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
+            <Avatar
+              name={profile.display_name}
+              src={profile.avatar_path}
+              size="xl"
+              rounded="xl"
+            />
 
-          {/* Identity */}
-          <div className="min-w-0">
-            <p className="font-mono text-xs uppercase tracking-[0.16em] text-[var(--accent)]">
-              Developer
-            </p>
+            <div className="min-w-0">
+              <h1 className="text-3xl font-semibold tracking-[-0.035em] text-[var(--text-primary)] sm:text-4xl">
+                {profile.display_name}
+              </h1>
 
-            <h1 className="mt-2 text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">
-              {profile.display_name}
-            </h1>
-
-            <p className="mt-2 font-mono text-sm text-[var(--text-muted)]">
-              @{profile.username}
-            </p>
-
-            {profile.bio && (
-              <p className="mt-6 max-w-2xl whitespace-pre-line text-base leading-7 text-[var(--text-secondary)]">
-                {profile.bio}
+              <p className="mt-1 font-mono text-sm text-[var(--text-muted)]">
+                @{profile.username}
               </p>
-            )}
 
-            {/* Social links */}
-            <div className="mt-6 flex flex-wrap gap-2">
-              {profile.github_url && (
-                <SocialLink
-                  href={profile.github_url}
-                  label="GitHub"
-                  icon={<Code2 size={14} />}
-                />
+              {profile.bio && (
+                <p className="mt-4 max-w-2xl whitespace-pre-line text-[15px] leading-7 text-[var(--text-secondary)]">
+                  {profile.bio}
+                </p>
               )}
 
-              {profile.linkedin_url && (
-                <SocialLink
-                  href={profile.linkedin_url}
-                  label="LinkedIn"
-                  icon={<Code2 size={14} />}
-                />
-              )}
+              {(profile.github_url ||
+                profile.linkedin_url ||
+                profile.website_url) && (
+                <div className="mt-5 flex flex-wrap gap-2">
+                  {profile.github_url && (
+                    <SocialPill
+                      href={profile.github_url}
+                      label="GitHub"
+                      icon={<Code2 size={14} />}
+                    />
+                  )}
 
-              {profile.website_url && (
-                <SocialLink
-                  href={profile.website_url}
-                  label="Website"
-                  icon={<Globe size={14} />}
-                />
+                  {profile.linkedin_url && (
+                    <SocialPill
+                      href={profile.linkedin_url}
+                      label="LinkedIn"
+                      icon={<Link2 size={14} />}
+                    />
+                  )}
+
+                  {profile.website_url && (
+                    <SocialPill
+                      href={profile.website_url}
+                      label={getDisplayHostname(profile.website_url)}
+                      icon={<Globe size={14} />}
+                    />
+                  )}
+                </div>
               )}
             </div>
           </div>
+
+          <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleCopyLink}
+            >
+              {copied ? (
+                <Check size={14} className="text-[var(--success)]" />
+              ) : (
+                <Copy size={14} />
+              )}
+              {copied ? "Copied" : "Copy link"}
+            </Button>
+
+            {isOwner && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => navigate("/profile")}
+              >
+                <Pencil size={13} />
+                Edit
+              </Button>
+            )}
+          </div>
         </div>
-      </section>
+      </header>
 
       {/* Projects */}
-      <section className="pt-12">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+      <section className="pt-10 sm:pt-12">
+        <div className="flex items-end justify-between gap-4">
           <div>
-            <p className="font-mono text-xs uppercase tracking-[0.16em] text-[var(--text-muted)]">
+            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
               Selected work
             </p>
-
-            <h2 className="mt-2 text-2xl font-semibold tracking-[-0.035em]">
+            <h2 className="mt-1.5 text-xl font-semibold tracking-[-0.025em] text-[var(--text-primary)] sm:text-2xl">
               Projects
             </h2>
           </div>
@@ -174,91 +274,34 @@ export function PublicProfile() {
         </div>
 
         {profile.projects.length === 0 ? (
-          <div className="mt-8 rounded-[var(--radius-lg)] border border-dashed border-[var(--border)] px-6 py-14 text-center">
-            <p className="text-sm text-[var(--text-secondary)]">
-              No published projects yet.
+          <div className="mt-7 rounded-[var(--radius-xl)] border border-dashed border-[var(--border-strong)] bg-[var(--surface)]/50 px-6 py-16 text-center">
+            <p className="text-sm font-medium text-[var(--text-primary)]">
+              No published projects yet
+            </p>
+            <p className="mt-1 text-xs text-[var(--text-muted)]">
+              Check back soon to see what {profile.display_name} is building.
             </p>
           </div>
-        ) : (
-          <div className="mt-7 divide-y divide-[var(--border)] border-y border-[var(--border)]">
+        ) : hasAnyMedia ? (
+          <div className="mt-7 grid gap-5 sm:grid-cols-2">
             {profile.projects.map((project, index) => (
-              <article key={project.id} className="group py-7">
-                <div className="flex gap-5">
-                  {/* Project number */}
-                  <span className="hidden shrink-0 pt-1 font-mono text-xs text-[var(--text-muted)] sm:block">
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-
-                  <div className="min-w-0 flex-1">
-                    {/* Project title */}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        navigate(`/dev/${profile.username}/${project.slug}`)
-                      }
-                      className="text-left"
-                    >
-                      <div className="flex items-center gap-2">
-                        <h3 className="text-2xl font-semibold tracking-[-0.025em] transition-colors group-hover:text-[var(--accent)]">
-                          {project.title}
-                        </h3>
-
-                        <ArrowUpRight
-                          size={17}
-                          className="text-[var(--text-muted)] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
-                        />
-                      </div>
-                    </button>
-
-                    <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--text-secondary)]">
-                      {project.tagline}
-                    </p>
-
-                    {/* Tech */}
-                    {project.tech.length > 0 && (
-                      <div className="mt-4 flex flex-wrap gap-2">
-                        {project.tech.map((item) => (
-                          <span
-                            key={item}
-                            className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--text-secondary)]"
-                          >
-                            {item}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Project metadata */}
-                    <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
-                      <span>{project.view_count} views</span>
-
-                      {project.github_url && (
-                        <a
-                          href={project.github_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 transition-colors hover:text-[var(--text)]"
-                        >
-                          <Code2 size={13} />
-                          Source
-                        </a>
-                      )}
-
-                      {project.demo_url && (
-                        <a
-                          href={project.demo_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 transition-colors hover:text-[var(--text)]"
-                        >
-                          <ExternalLink size={13} />
-                          Live demo
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </article>
+              <ProjectCard
+                key={project.id}
+                project={project}
+                username={profile.username}
+                index={index + 1}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="mt-7 divide-y divide-[var(--border)] overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface-elevated)]">
+            {profile.projects.map((project, index) => (
+              <ProjectListItem
+                key={project.id}
+                project={project}
+                username={profile.username}
+                index={index + 1}
+              />
             ))}
           </div>
         )}
@@ -267,7 +310,215 @@ export function PublicProfile() {
   );
 }
 
-function SocialLink({
+function ProjectCard({
+  project,
+  username,
+  index,
+}: {
+  project: PublicProject;
+  username: string;
+  index: number;
+}) {
+  const cover = [...(project.media ?? [])].sort(
+    (a, b) => a.position - b.position,
+  )[0];
+  const visibleTech = project.tech.slice(0, 5);
+  const extraCount = project.tech.length - visibleTech.length;
+  const projectPath = `/dev/${username}/${project.slug}`;
+
+  return (
+    <article className="group flex flex-col overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface-elevated)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-strong)] hover:shadow-[var(--shadow-sm)]">
+      <Link
+        to={projectPath}
+        className="relative block aspect-[16/9] overflow-hidden border-b border-[var(--border)] bg-[var(--surface)]"
+      >
+        {cover ? (
+          <img
+            src={getMediaUrl(cover.path)}
+            alt={cover.alt || project.title}
+            loading="lazy"
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+          />
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-[var(--text-muted)]">
+            <Code2 size={20} strokeWidth={1.6} />
+            <span className="font-mono text-[11px]">
+              {String(index).padStart(2, "0")}
+            </span>
+          </div>
+        )}
+      </Link>
+
+      <div className="flex flex-1 flex-col p-5">
+        <div className="flex items-start justify-between gap-3">
+          <Link
+            to={projectPath}
+            className="text-lg font-semibold tracking-[-0.02em] text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent)]"
+          >
+            {project.title}
+          </Link>
+
+          <Link
+            to={projectPath}
+            aria-label={`View ${project.title}`}
+            className="mt-1 shrink-0 text-[var(--text-muted)] transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--accent)]"
+          >
+            <ArrowUpRight size={16} />
+          </Link>
+        </div>
+
+        <p className="mt-1.5 line-clamp-2 flex-1 text-sm leading-6 text-[var(--text-secondary)]">
+          {project.tagline}
+        </p>
+
+        {project.tech.length > 0 && (
+          <div className="mt-4 flex flex-wrap gap-1.5">
+            {visibleTech.map((item) => (
+              <span
+                key={item}
+                className="rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]"
+              >
+                {item}
+              </span>
+            ))}
+            {extraCount > 0 && (
+              <span className="rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-muted)]">
+                +{extraCount}
+              </span>
+            )}
+          </div>
+        )}
+
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[var(--border)] pt-3.5 text-xs text-[var(--text-muted)]">
+          <span className="inline-flex items-center gap-1 tabular-nums">
+            <Eye size={12} />
+            {project.view_count}
+          </span>
+
+          {project.github_url && (
+            <a
+              href={project.github_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+            >
+              <Code2 size={12} />
+              Source
+            </a>
+          )}
+
+          {project.demo_url && (
+            <a
+              href={project.demo_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+            >
+              <ExternalLink size={12} />
+              Live demo
+            </a>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function ProjectListItem({
+  project,
+  username,
+  index,
+}: {
+  project: PublicProject;
+  username: string;
+  index: number;
+}) {
+  const projectPath = `/dev/${username}/${project.slug}`;
+
+  return (
+    <article className="group p-5 transition-colors hover:bg-[var(--surface)]/70 sm:p-6">
+      <div className="flex gap-4 sm:gap-5">
+        <span className="hidden shrink-0 pt-1 font-mono text-xs text-[var(--text-muted)] sm:block">
+          {String(index).padStart(2, "0")}
+        </span>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-3">
+            <Link
+              to={projectPath}
+              className="text-lg font-semibold tracking-[-0.02em] text-[var(--text-primary)] transition-colors group-hover:text-[var(--accent)] sm:text-xl"
+            >
+              {project.title}
+            </Link>
+
+            <Link
+              to={projectPath}
+              aria-label={`Open ${project.title}`}
+              className="inline-flex shrink-0 items-center gap-1 pt-1 text-xs font-medium text-[var(--text-secondary)] transition-colors group-hover:text-[var(--accent)]"
+            >
+              <span className="hidden sm:inline">View</span>
+              <ArrowUpRight
+                size={15}
+                className="transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+              />
+            </Link>
+          </div>
+
+          <p className="mt-1.5 max-w-2xl text-sm leading-6 text-[var(--text-secondary)]">
+            {project.tagline}
+          </p>
+
+          {project.tech.length > 0 && (
+            <div className="mt-4 flex flex-wrap gap-1.5">
+              {project.tech.map((item) => (
+                <span
+                  key={item}
+                  className="rounded border border-[var(--border)] bg-[var(--background)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]"
+                >
+                  {item}
+                </span>
+              ))}
+            </div>
+          )}
+
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[var(--text-muted)]">
+            <span className="inline-flex items-center gap-1 tabular-nums">
+              <Eye size={12} />
+              {project.view_count}{" "}
+              {project.view_count === 1 ? "view" : "views"}
+            </span>
+
+            {project.github_url && (
+              <a
+                href={project.github_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+              >
+                <Code2 size={12} />
+                Source
+              </a>
+            )}
+
+            {project.demo_url && (
+              <a
+                href={project.demo_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+              >
+                <ExternalLink size={12} />
+                Live demo
+              </a>
+            )}
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function SocialPill({
   href,
   label,
   icon,
@@ -280,12 +531,12 @@ function SocialLink({
     <a
       href={href}
       target="_blank"
-      rel="noreferrer"
-      className="inline-flex items-center gap-1.5 text-sm text-[var(--text-secondary)] transition-colors hover:text-[var(--text)]"
+      rel="noopener noreferrer"
+      className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
     >
       {icon}
-      {label}
-      <ExternalLink size={12} className="text-[var(--text-muted)]" />
+      <span>{label}</span>
+      <ExternalLink size={11} className="text-[var(--text-muted)]" />
     </a>
   );
 }

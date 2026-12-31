@@ -1,4 +1,4 @@
-import type { HTMLAttributes } from "react"
+import type { HTMLAttributes } from "react";
 
 export function Card({
   className = "",
@@ -7,13 +7,13 @@ export function Card({
   return (
     <div
       className={[
-        "rounded-[var(--radius-xl)]",
+        "rounded-[var(--radius-lg)]",
         "border border-[var(--border)]",
-        "bg-[var(--surface)]",
-        "shadow-[var(--shadow-sm)]",
+        "bg-[var(--surface-elevated)]",
+        "shadow-[var(--shadow-xs)]",
         className,
       ].join(" ")}
       {...props}
     />
-  )
+  );
 }

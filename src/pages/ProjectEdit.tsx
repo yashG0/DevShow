@@ -1,22 +1,32 @@
-import { useEffect, useState } from "react";
 import {
-  ArrowLeft,
+  useEffect,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
+import {
   ArrowDown,
+  ArrowLeft,
   ArrowUp,
   ImagePlus,
   Plus,
+  Save,
   Trash2,
   UploadCloud,
   X,
 } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
-import type { ChangeEvent, FormEvent, KeyboardEvent } from "react";
-import ReactMarkdown from "react-markdown";
-import { api, getMediaUrl } from "../services/api";
+
+import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
+import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { Input } from "../components/ui/Input";
+import { MarkdownContent } from "../components/ui/MarkdownContent";
 import { Spinner } from "../components/ui/Spinner";
 import { Textarea } from "../components/ui/Textarea";
+import { useToast } from "../components/ui/Toast";
+import { api, getMediaUrl } from "../services/api";
 import { getApiErrorMessage } from "../services/errors";
 import {
   deleteProjectMedia,
@@ -24,16 +34,32 @@ import {
   type ProjectMedia,
   uploadProjectMedia,
 } from "../services/projects";
+import { isValidOptionalUrl } from "../utils/format";
+
+const MARKDOWN_PLACEHOLDER = `# Project Name
+
+A concise overview of what you built and the problem it solves.
+
+## Features
+
+- Key capability one
+- Key capability two`;
+
+const MAX_MEDIA_BYTES = 5 * 1024 * 1024;
+const MAX_MEDIA_COUNT = 5;
 
 export function ProjectEdit() {
   const { projectId } = useParams();
   const navigate = useNavigate();
+  const { showToast } = useToast();
 
   const [project, setProject] = useState<Project | null>(null);
   const [media, setMedia] = useState<ProjectMedia[]>([]);
 
   const [uploading, setUploading] = useState(false);
-  const [deletingMediaId, setDeletingMediaId] = useState<number | null>(null);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [mediaToDelete, setMediaToDelete] = useState<ProjectMedia | null>(null);
+  const [deletingMedia, setDeletingMedia] = useState(false);
 
   const [title, setTitle] = useState("");
   const [tagline, setTagline] = useState("");
@@ -46,8 +72,8 @@ export function ProjectEdit() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
   const [mobilePreview, setMobilePreview] = useState(false);
+
   const [initialForm, setInitialForm] = useState({
     title: "",
     tagline: "",
@@ -64,8 +90,10 @@ export function ProjectEdit() {
         setError("");
 
         const response = await api.get<Project>(`/api/projects/${projectId}`);
-
         const data = response.data;
+        const sortedMedia = [...(data.media ?? [])].sort(
+          (a, b) => a.position - b.position,
+        );
 
         setProject(data);
         setTitle(data.title);
@@ -74,7 +102,7 @@ export function ProjectEdit() {
         setGithubUrl(data.github_url ?? "");
         setDemoUrl(data.demo_url ?? "");
         setTech(data.tech);
-        setMedia(data.media ?? []);
+        setMedia(sortedMedia);
         setInitialForm({
           title: data.title,
           tagline: data.tagline,
@@ -83,8 +111,9 @@ export function ProjectEdit() {
           demoUrl: data.demo_url ?? "",
           tech: data.tech,
         });
-      } catch (error) {
-        setError(getApiErrorMessage(error, "Unable to load this project."));
+        document.title = `Edit ${data.title} — DevShow`;
+      } catch (err) {
+        setError(getApiErrorMessage(err, "Unable to load this project."));
       } finally {
         setLoading(false);
       }
@@ -92,6 +121,7 @@ export function ProjectEdit() {
 
     loadProject();
   }, [projectId]);
+
   const isDirty =
     title !== initialForm.title ||
     tagline !== initialForm.tagline ||
@@ -101,9 +131,7 @@ export function ProjectEdit() {
     JSON.stringify(tech) !== JSON.stringify(initialForm.tech);
 
   useEffect(() => {
-    if (!isDirty) {
-      return;
-    }
+    if (!isDirty) return;
 
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault();
@@ -111,19 +139,26 @@ export function ProjectEdit() {
     };
 
     window.addEventListener("beforeunload", handleBeforeUnload);
-
-    return () => {
-      window.removeEventListener("beforeunload", handleBeforeUnload);
-    };
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [isDirty]);
+
   function addTech() {
-    const value = techInput.trim();
+    const parts = techInput
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
 
-    if (!value || tech.includes(value)) {
-      return;
-    }
+    if (parts.length === 0) return;
 
-    setTech((current) => [...current, value]);
+    setTech((current) => {
+      const next = [...current];
+      for (const part of parts) {
+        if (!next.includes(part)) {
+          next.push(part);
+        }
+      }
+      return next;
+    });
     setTechInput("");
   }
 
@@ -140,70 +175,69 @@ export function ProjectEdit() {
 
   async function handleUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
+    if (!file || !project) return;
 
-    if (!file || !project) {
+    if (file.size > MAX_MEDIA_BYTES) {
+      setError("Screenshot must be 5 MB or smaller.");
+      event.target.value = "";
       return;
     }
 
     try {
       setUploading(true);
+      setUploadProgress(0);
       setError("");
 
-      const uploaded = await uploadProjectMedia(project.id, file);
+      const uploaded = await uploadProjectMedia(project.id, file, (percent) => {
+        setUploadProgress(percent);
+      });
 
       setMedia((current) => [...current, uploaded]);
-    } catch (error) {
-      setError(getApiErrorMessage(error, "Unable to upload screenshot."));
+      showToast({
+        variant: "success",
+        title: "Screenshot uploaded",
+      });
+    } catch (err) {
+      setError(getApiErrorMessage(err, "Unable to upload screenshot."));
     } finally {
       setUploading(false);
+      setUploadProgress(0);
       event.target.value = "";
     }
   }
 
-  async function handleDeleteMedia(mediaId: number) {
-    if (!project || deletingMediaId !== null) {
-      return;
-    }
-
-    const confirmed = window.confirm(
-      "Remove this screenshot from the project?",
-    );
-
-    if (!confirmed) {
-      return;
-    }
+  async function handleConfirmDeleteMedia() {
+    if (!project || !mediaToDelete) return;
 
     try {
-      setDeletingMediaId(mediaId);
+      setDeletingMedia(true);
       setError("");
 
-      await deleteProjectMedia(project.id, mediaId);
-
-      setMedia((current) => current.filter((item) => item.id !== mediaId));
-    } catch (error) {
-      setError(getApiErrorMessage(error, "Unable to remove screenshot."));
+      await deleteProjectMedia(project.id, mediaToDelete.id);
+      setMedia((current) =>
+        current.filter((item) => item.id !== mediaToDelete.id),
+      );
+      setMediaToDelete(null);
+      showToast({
+        variant: "success",
+        title: "Screenshot removed",
+      });
+    } catch (err) {
+      setError(getApiErrorMessage(err, "Unable to remove screenshot."));
     } finally {
-      setDeletingMediaId(null);
+      setDeletingMedia(false);
     }
   }
 
   async function handleMoveMedia(mediaId: number, direction: "up" | "down") {
-    if (!project) {
-      return;
-    }
+    if (!project) return;
 
     const currentIndex = media.findIndex((item) => item.id === mediaId);
-
-    if (currentIndex === -1) {
-      return;
-    }
+    if (currentIndex === -1) return;
 
     const targetIndex =
       direction === "up" ? currentIndex - 1 : currentIndex + 1;
-
-    if (targetIndex < 0 || targetIndex >= media.length) {
-      return;
-    }
+    if (targetIndex < 0 || targetIndex >= media.length) return;
 
     const reordered = [...media];
     [reordered[currentIndex], reordered[targetIndex]] = [
@@ -212,7 +246,6 @@ export function ProjectEdit() {
     ];
 
     const previous = media;
-
     setMedia(reordered);
     setError("");
 
@@ -220,17 +253,15 @@ export function ProjectEdit() {
       await api.put(`/api/projects/${project.id}/media/reorder`, {
         media_ids: reordered.map((item) => item.id),
       });
-    } catch (error) {
+    } catch (err) {
       setMedia(previous);
-      setError(getApiErrorMessage(error, "Unable to reorder screenshots."));
+      setError(getApiErrorMessage(err, "Unable to reorder screenshots."));
     }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
     setError("");
-    setSaved(false);
 
     if (!title.trim()) {
       setError("Project title is required.");
@@ -238,12 +269,22 @@ export function ProjectEdit() {
     }
 
     if (!tagline.trim()) {
-      setError("Project tagline is required.");
+      setError("A short tagline is required.");
       return;
     }
 
     if (!description.trim()) {
       setError("Project description is required.");
+      return;
+    }
+
+    if (!isValidOptionalUrl(githubUrl)) {
+      setError("GitHub repository URL must start with http:// or https://.");
+      return;
+    }
+
+    if (!isValidOptionalUrl(demoUrl)) {
+      setError("Live demo URL must start with http:// or https://.");
       return;
     }
 
@@ -260,7 +301,6 @@ export function ProjectEdit() {
       });
 
       setProject(response.data);
-
       setInitialForm({
         title: response.data.title,
         tagline: response.data.tagline,
@@ -270,9 +310,13 @@ export function ProjectEdit() {
         tech: response.data.tech,
       });
 
-      setSaved(true);
-    } catch (error) {
-      setError(getApiErrorMessage(error, "Unable to save your project."));
+      showToast({
+        variant: "success",
+        title: "Changes saved",
+        message: `${response.data.title} has been updated.`,
+      });
+    } catch (err) {
+      setError(getApiErrorMessage(err, "Unable to save your project."));
     } finally {
       setSaving(false);
     }
@@ -288,17 +332,20 @@ export function ProjectEdit() {
 
   if (!project) {
     return (
-      <main className="mx-auto max-w-4xl px-6 py-12 lg:px-8">
+      <main className="mx-auto max-w-4xl px-5 py-12 sm:px-6 lg:px-8">
         <button
           type="button"
           onClick={() => navigate("/dashboard")}
-          className="inline-flex items-center gap-2 text-sm text-[var(--text-secondary)] transition-colors hover:text-[var(--text)]"
+          className="inline-flex items-center gap-1.5 text-sm text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
         >
           <ArrowLeft size={15} />
-          Workspace
+          Back to workspace
         </button>
 
-        <div className="mt-10 rounded-[var(--radius-md)] border border-[var(--danger)]/20 bg-[var(--danger)]/10 px-4 py-3 text-sm text-[var(--danger)]">
+        <div
+          role="alert"
+          className="mt-8 rounded-[var(--radius-lg)] border border-[var(--danger)]/25 bg-[var(--danger-soft)] px-4 py-3.5 text-sm text-[var(--danger)]"
+        >
           {error || "Project not found."}
         </div>
       </main>
@@ -306,239 +353,157 @@ export function ProjectEdit() {
   }
 
   return (
-    <main className="mx-auto max-w-4xl px-6 py-10 lg:px-8 lg:py-14">
+    <main className="mx-auto max-w-4xl px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
       <button
         type="button"
         onClick={() => navigate(`/projects/${project.id}`)}
-        className="inline-flex items-center gap-2 text-sm text-[var(--text-secondary)] transition-colors hover:text-[var(--text)]"
+        className="inline-flex items-center gap-1.5 text-sm text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
       >
         <ArrowLeft size={15} />
-        Project
+        Back to project
       </button>
 
-      {/* =========================================================
-          PROJECT EDIT FORM
-         ========================================================= */}
-      <form onSubmit={handleSubmit} className="mt-8">
-        {/* Editor header */}
-        <header className="flex flex-col gap-6 border-b border-[var(--border)] pb-8 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="font-mono text-xs uppercase tracking-[0.14em] text-[var(--accent)]">
-              Edit project
-            </p>
+      {/* Edit form */}
+      <form onSubmit={handleSubmit} className="mt-6">
+        <header className="flex flex-col gap-5 border-b border-[var(--border)] pb-6 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--accent)]">
+                Edit project
+              </p>
+              <Badge variant={project.is_published ? "success" : "default"}>
+                {project.is_published ? "Published" : "Draft"}
+              </Badge>
+              {isDirty && (
+                <Badge variant="warning">Unsaved changes</Badge>
+              )}
+            </div>
 
-            <h1 className="mt-2 text-3xl font-semibold tracking-[-0.045em] sm:text-4xl">
+            <h1 className="mt-2 truncate text-2xl font-semibold tracking-[-0.03em] sm:text-3xl">
               {project.title}
             </h1>
 
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--text-secondary)]">
-              Update the details people see on your project page.
+            <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
+              Update project details, tech stack, links, and screenshots.
             </p>
           </div>
 
-          {/* Form actions */}
-          <div className="flex shrink-0 flex-col items-end gap-2">
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => navigate(`/projects/${project.id}`)}
-              >
-                Cancel
-              </Button>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => navigate(`/projects/${project.id}`)}
+            >
+              View
+            </Button>
 
-              <Button type="submit" loading={saving} disabled={!isDirty}>
-                {isDirty ? "Save changes" : "Saved"}
-              </Button>
-            </div>
-
-            {saved && (
-              <p role="status" className="text-xs text-[var(--success)]">
-                Project saved successfully.
-              </p>
-            )}
+            <Button
+              type="submit"
+              size="sm"
+              loading={saving}
+              disabled={!isDirty}
+            >
+              {!saving && <Save size={14} />}
+              {isDirty ? "Save changes" : "Saved"}
+            </Button>
           </div>
         </header>
 
         {/* Project details */}
-        <section className="mt-10">
+        <section className="mt-8">
           <SectionHeading
             number="01"
             title="Project details"
-            description="The information visitors see first."
+            description="The core information visitors see first."
           />
 
-          <div className="mt-6 space-y-5">
+          <div className="mt-5 space-y-5">
             <Input
-              label="Title"
+              label="Project name"
               value={title}
               onChange={(event) => setTitle(event.target.value)}
               maxLength={150}
+              required
             />
 
             <Input
-              label="Tagline"
+              label="Short tagline"
               value={tagline}
               onChange={(event) => setTagline(event.target.value)}
+              hint="One clear sentence shown on your profile card."
               maxLength={255}
+              required
             />
 
             <div>
-              <label className="text-sm font-medium text-[var(--text)]">
-                Description
-              </label>
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <label className="text-[13px] font-medium text-[var(--text-primary)]">
+                  Detailed description
+                </label>
+                <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                  Markdown supported
+                </span>
+              </div>
 
-              <div className="mt-2">
-                {/* Mobile tabs */}
-                <div
-                  className="mb-3 grid grid-cols-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1 lg:hidden"
-                  role="tablist"
-                  aria-label="Description editor"
+              <div
+                className="mb-3 grid grid-cols-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-0.5 lg:hidden"
+                role="tablist"
+                aria-label="Description editor"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={!mobilePreview}
+                  onClick={() => setMobilePreview(false)}
+                  className={`rounded-[calc(var(--radius-md)-2px)] px-3 py-1.5 text-xs font-medium transition-colors ${
+                    !mobilePreview
+                      ? "bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-[var(--shadow-xs)]"
+                      : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  }`}
                 >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={!mobilePreview}
-                    onClick={() => setMobilePreview(false)}
-                    className={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-                      !mobilePreview
-                        ? "bg-[var(--background)] text-[var(--text)] shadow-sm"
-                        : "text-[var(--text-muted)] hover:text-[var(--text)]"
-                    }`}
-                  >
-                    Edit
-                  </button>
+                  Write
+                </button>
 
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={mobilePreview}
-                    onClick={() => setMobilePreview(true)}
-                    className={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-                      mobilePreview
-                        ? "bg-[var(--background)] text-[var(--text)] shadow-sm"
-                        : "text-[var(--text-muted)] hover:text-[var(--text)]"
-                    }`}
-                  >
-                    Preview
-                  </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mobilePreview}
+                  onClick={() => setMobilePreview(true)}
+                  className={`rounded-[calc(var(--radius-md)-2px)] px-3 py-1.5 text-xs font-medium transition-colors ${
+                    mobilePreview
+                      ? "bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-[var(--shadow-xs)]"
+                      : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  Preview
+                </button>
+              </div>
+
+              <div className="grid gap-4 lg:grid-cols-2">
+                <div className={mobilePreview ? "hidden lg:block" : "block"}>
+                  <Textarea
+                    value={description}
+                    onChange={(event) => setDescription(event.target.value)}
+                    placeholder={MARKDOWN_PLACEHOLDER}
+                    rows={14}
+                    className="h-[380px] resize-none font-mono text-[13px] leading-6"
+                  />
                 </div>
 
-                {/* Editor + preview */}
-                <div className="grid gap-4 lg:grid-cols-2">
-                  {/* Markdown editor */}
-                  <div className={mobilePreview ? "hidden lg:block" : "block"}>
-                    <Textarea
-                      value={description}
-                      onChange={(event) => setDescription(event.target.value)}
-                      placeholder={`# LinkPulse
-
-              A website monitoring service built with Go and PostgreSQL.
-
-              ## Features
-
-              - Website health monitoring
-              - Uptime tracking
-              - REST API`}
-                      rows={16}
-                      className="h-[420px] resize-none"
-                    />
-
-                    <p className="mt-2 text-xs text-[var(--text-muted)]">
-                      Markdown is supported.
+                <div className={mobilePreview ? "block" : "hidden lg:block"}>
+                  <div className="h-[380px] overflow-y-auto rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
+                    <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                      Live preview
                     </p>
-                  </div>
 
-                  {/* Live preview */}
-                  <div className={mobilePreview ? "block" : "hidden lg:block"}>
-                    <div className="h-[420px] overflow-y-auto rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-5">
-                      <p className="mb-4 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
-                        Preview
+                    {description.trim() ? (
+                      <MarkdownContent content={description} />
+                    ) : (
+                      <p className="text-sm text-[var(--text-muted)]">
+                        Your Markdown preview will appear here.
                       </p>
-
-                      <div className="prose-content">
-                        {description.trim() ? (
-                          <ReactMarkdown
-                            components={{
-                              h1: ({ children }) => (
-                                <h1 className="mb-4 text-2xl font-bold tracking-tight text-[var(--text)]">
-                                  {children}
-                                </h1>
-                              ),
-
-                              h2: ({ children }) => (
-                                <h2 className="mb-3 mt-7 text-xl font-semibold tracking-tight text-[var(--text)]">
-                                  {children}
-                                </h2>
-                              ),
-
-                              h3: ({ children }) => (
-                                <h3 className="mb-2 mt-6 text-lg font-semibold text-[var(--text)]">
-                                  {children}
-                                </h3>
-                              ),
-
-                              p: ({ children }) => (
-                                <p className="mb-4 leading-7 text-[var(--text-secondary)]">
-                                  {children}
-                                </p>
-                              ),
-
-                              ul: ({ children }) => (
-                                <ul className="mb-5 ml-5 list-disc space-y-2 pl-4 text-[var(--text-secondary)] marker:text-[var(--text-muted)]">
-                                  {children}
-                                </ul>
-                              ),
-
-                              ol: ({ children }) => (
-                                <ol className="mb-5 ml-5 list-decimal space-y-2 pl-4 text-[var(--text-secondary)] marker:text-[var(--text-muted)]">
-                                  {children}
-                                </ol>
-                              ),
-
-                              li: ({ children }) => (
-                                <li className="pl-1 leading-6">{children}</li>
-                              ),
-
-                              strong: ({ children }) => (
-                                <strong className="font-semibold text-[var(--text)]">
-                                  {children}
-                                </strong>
-                              ),
-
-                              a: ({ children, href }) => (
-                                <a
-                                  href={href}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="text-[var(--accent)] underline underline-offset-4"
-                                >
-                                  {children}
-                                </a>
-                              ),
-
-                              blockquote: ({ children }) => (
-                                <blockquote className="my-5 border-l-2 border-[var(--accent)] pl-4 italic text-[var(--text-muted)]">
-                                  {children}
-                                </blockquote>
-                              ),
-
-                              code: ({ children }) => (
-                                <code className="rounded border border-[var(--border)] bg-[var(--background)] px-1.5 py-0.5 font-mono text-[0.85em] text-[var(--text)]">
-                                  {children}
-                                </code>
-                              ),
-                            }}
-                          >
-                            {description}
-                          </ReactMarkdown>
-                        ) : (
-                          <p className="text-sm text-[var(--text-muted)]">
-                            Your Markdown preview will appear here.
-                          </p>
-                        )}
-                      </div>
-                    </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -552,24 +517,31 @@ export function ProjectEdit() {
         <section>
           <SectionHeading
             number="02"
-            title="Technology"
-            description="Technologies used to build the project."
+            title="Technologies"
+            description="Languages, frameworks, and tools behind this project."
           />
 
-          <div className="mt-6">
+          <div className="mt-5">
             <div className="flex items-end gap-2">
               <div className="min-w-0 flex-1">
                 <Input
                   label="Add technology"
+                  optional
                   value={techInput}
                   onChange={(event) => setTechInput(event.target.value)}
                   onKeyDown={handleTechKeyDown}
                   placeholder="Python, React, PostgreSQL..."
+                  hint="Press Enter or comma to add multiple tags."
                 />
               </div>
 
-              <Button type="button" variant="secondary" onClick={addTech}>
-                <Plus size={16} />
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={addTech}
+                className="mb-[22px] h-10 shrink-0"
+              >
+                <Plus size={15} />
                 Add
               </Button>
             </div>
@@ -579,17 +551,16 @@ export function ProjectEdit() {
                 {tech.map((item) => (
                   <span
                     key={item}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 font-mono text-xs"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 font-mono text-xs text-[var(--text-secondary)]"
                   >
                     {item}
-
                     <button
                       type="button"
                       onClick={() => removeTech(item)}
                       aria-label={`Remove ${item}`}
-                      className="text-[var(--text-muted)] transition-colors hover:text-[var(--text)]"
+                      className="rounded-full p-0.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
                     >
-                      <X size={13} />
+                      <X size={12} />
                     </button>
                   </span>
                 ))}
@@ -605,12 +576,13 @@ export function ProjectEdit() {
           <SectionHeading
             number="03"
             title="Links"
-            description="Connect visitors to your source code and live project."
+            description="Connect visitors to your source repository and live deployment."
           />
 
-          <div className="mt-6 space-y-5">
+          <div className="mt-5 grid gap-5 sm:grid-cols-2">
             <Input
               label="GitHub repository"
+              optional
               type="url"
               value={githubUrl}
               onChange={(event) => setGithubUrl(event.target.value)}
@@ -619,6 +591,7 @@ export function ProjectEdit() {
 
             <Input
               label="Live demo"
+              optional
               type="url"
               value={demoUrl}
               onChange={(event) => setDemoUrl(event.target.value)}
@@ -627,138 +600,134 @@ export function ProjectEdit() {
           </div>
         </section>
 
-        {/* Form messages */}
         {error && (
           <div
             role="alert"
-            className="mt-8 rounded-[var(--radius-md)] border border-[var(--danger)]/20 bg-[var(--danger)]/10 px-4 py-3 text-sm text-[var(--danger)]"
+            className="mt-7 rounded-[var(--radius-md)] border border-[var(--danger)]/25 bg-[var(--danger-soft)] px-4 py-3 text-sm text-[var(--danger)]"
           >
             {error}
           </div>
         )}
-      </form>
 
-      {/* =========================================================
-          SCREENSHOT MANAGEMENT
-         ========================================================= */}
-      <section className="mt-14 border-t border-[var(--border)] pt-10">
-        {/* Header */}
-        <div className="flex items-start justify-between gap-6">
-          <div>
-            <div className="flex items-center gap-2">
-              <ImagePlus size={17} className="text-[var(--accent)]" />
+        {/* Bottom save bar */}
+        <div className="mt-8 flex flex-col-reverse gap-2.5 border-t border-[var(--border)] pt-6 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs text-[var(--text-muted)]">
+            {isDirty
+              ? "You have unsaved changes."
+              : "All project details are saved."}
+          </p>
 
-              <h2 className="text-lg font-semibold tracking-[-0.02em]">
-                Screenshots
-              </h2>
-            </div>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => navigate(`/projects/${project.id}`)}
+            >
+              Cancel
+            </Button>
 
-            <p className="mt-1.5 max-w-xl text-sm leading-6 text-[var(--text-secondary)]">
-              Showcase the interface, workflow, or key features of your project.
-            </p>
-          </div>
-
-          <div className="shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 font-mono text-xs text-[var(--text-muted)]">
-            {media.length} / 5
+            <Button type="submit" loading={saving} disabled={!isDirty}>
+              {!saving && <Save size={15} />}
+              {isDirty ? "Save changes" : "Saved"}
+            </Button>
           </div>
         </div>
+      </form>
 
-        {/* Existing screenshots */}
+      {/* Screenshots */}
+      <section className="mt-12 border-t border-[var(--border)] pt-10">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex gap-3.5">
+            <span className="pt-0.5 font-mono text-xs text-[var(--text-muted)]">
+              04
+            </span>
+            <div>
+              <h2 className="flex items-center gap-2 text-base font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
+                <ImagePlus size={16} className="text-[var(--accent)]" />
+                Screenshots
+              </h2>
+              <p className="mt-1 max-w-xl text-sm text-[var(--text-secondary)]">
+                The first screenshot is used as your project's cover image.
+                Reorder with the arrows below.
+              </p>
+            </div>
+          </div>
+
+          <span className="shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 font-mono text-xs text-[var(--text-muted)]">
+            {media.length} / {MAX_MEDIA_COUNT}
+          </span>
+        </div>
+
         {media.length > 0 && (
-          <div className="mt-6 grid gap-5 sm:grid-cols-2">
-            {media.map((item, index) => {
-              const deleting = deletingMediaId === item.id;
+          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+            {media.map((item, index) => (
+              <div
+                key={item.id}
+                className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-elevated)] transition-colors hover:border-[var(--border-strong)]"
+              >
+                <div className="relative aspect-[16/9] overflow-hidden bg-[var(--surface)]">
+                  <img
+                    src={getMediaUrl(item.path)}
+                    alt={item.alt || `${project.title} screenshot ${index + 1}`}
+                    loading="lazy"
+                    className="h-full w-full object-contain"
+                  />
 
-              return (
-                <div
-                  key={item.id}
-                  className={`group overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] transition-all ${
-                    deleting
-                      ? "opacity-60"
-                      : "hover:-translate-y-0.5 hover:border-[var(--accent)]/40 hover:shadow-sm"
-                  }`}
-                >
-                  {/* Image */}
-                  <div className="relative aspect-video overflow-hidden bg-[var(--background)]">
-                    <img
-                      src={getMediaUrl(item.path)}
-                      alt={
-                        item.alt || `${project.title} screenshot ${index + 1}`
-                      }
-                      className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.015]"
-                    />
+                  <span className="absolute left-2.5 top-2.5 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-elevated)]/92 px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--text-secondary)] backdrop-blur-sm">
+                    {index === 0 ? "Cover" : `#${index + 1}`}
+                  </span>
 
-                    {/* Position */}
-                    <div className="absolute left-3 top-3 rounded-md border border-[var(--border)] bg-[var(--surface)]/90 px-2 py-1 font-mono text-[11px] text-[var(--text-muted)] shadow-sm backdrop-blur">
-                      {String(index + 1).padStart(2, "0")}
-                    </div>
+                  <button
+                    type="button"
+                    onClick={() => setMediaToDelete(item)}
+                    aria-label={`Remove screenshot ${index + 1}`}
+                    className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--danger)]/25 bg-[var(--surface-elevated)]/95 px-2 py-1 text-[11px] font-medium text-[var(--danger)] backdrop-blur-sm transition-colors hover:bg-[var(--danger-soft)]"
+                  >
+                    <Trash2 size={12} />
+                    Remove
+                  </button>
+                </div>
 
-                    {/* Remove */}
+                <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] px-3.5 py-2.5">
+                  <p className="truncate text-xs text-[var(--text-secondary)]">
+                    Screenshot {index + 1}
+                  </p>
+
+                  <div className="flex items-center gap-1">
                     <button
                       type="button"
-                      onClick={() => handleDeleteMedia(item.id)}
-                      disabled={deletingMediaId !== null}
-                      aria-label={`Remove screenshot ${index + 1}`}
-                      className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-md border border-[var(--danger)]/20 bg-[var(--surface)]/95 px-2.5 py-1.5 text-xs font-medium text-[var(--danger)] shadow-sm backdrop-blur transition-colors hover:bg-[var(--danger)]/10 disabled:cursor-not-allowed disabled:opacity-50"
+                      onClick={() => handleMoveMedia(item.id, "up")}
+                      disabled={index === 0}
+                      aria-label={`Move screenshot ${index + 1} up`}
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--border)] text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-35"
                     >
-                      <Trash2 size={13} />
+                      <ArrowUp size={13} />
+                    </button>
 
-                      {deleting ? "Removing..." : "Remove"}
+                    <button
+                      type="button"
+                      onClick={() => handleMoveMedia(item.id, "down")}
+                      disabled={index === media.length - 1}
+                      aria-label={`Move screenshot ${index + 1} down`}
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--border)] text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-35"
+                    >
+                      <ArrowDown size={13} />
                     </button>
                   </div>
-
-                  {/* Metadata */}
-                  <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] px-4 py-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-medium text-[var(--text-secondary)]">
-                        Screenshot {index + 1}
-                      </p>
-
-                      <p className="mt-0.5 truncate font-mono text-[10px] text-[var(--text-muted)]">
-                        {item.alt || "Project media"}
-                      </p>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => handleMoveMedia(item.id, "up")}
-                        disabled={index === 0}
-                        aria-label={`Move screenshot ${index + 1} up`}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-muted)] transition-colors hover:border-[var(--accent)]/40 hover:text-[var(--text)] disabled:cursor-not-allowed disabled:opacity-30"
-                      >
-                        <ArrowUp size={13} />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleMoveMedia(item.id, "down")}
-                        disabled={index === media.length - 1}
-                        aria-label={`Move screenshot ${index + 1} down`}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-muted)] transition-colors hover:border-[var(--accent)]/40 hover:text-[var(--text)] disabled:cursor-not-allowed disabled:opacity-30"
-                      >
-                        <ArrowDown size={13} />
-                      </button>
-
-                      <span className="ml-1 rounded-full border border-[var(--border)] px-2 py-1 font-mono text-[10px] text-[var(--text-muted)]">
-                        #{index + 1}
-                      </span>
-                    </div>
-                  </div>
                 </div>
-              );
-            })}
+              </div>
+            ))}
           </div>
         )}
 
-        {/* Upload */}
-        {media.length < 5 && (
+        {media.length < MAX_MEDIA_COUNT ? (
           <label
-            className={`mt-5 flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-[var(--radius-lg)] border border-dashed border-[var(--border)] bg-[var(--surface)] px-6 py-8 text-center transition-all hover:border-[var(--accent)]/50 hover:bg-[var(--surface-hover)] ${
-              uploading ? "pointer-events-none opacity-60" : ""
-            }`}
+            className={[
+              "mt-5 flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-[var(--radius-lg)] border border-dashed border-[var(--border-strong)] bg-[var(--surface)]/60 px-6 py-8 text-center transition-colors hover:border-[var(--accent)]/60 hover:bg-[var(--surface)]",
+              uploading ? "pointer-events-none" : "",
+            ].join(" ")}
           >
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--background)]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)]">
               {uploading ? (
                 <Spinner size="sm" />
               ) : (
@@ -767,12 +736,25 @@ export function ProjectEdit() {
             </div>
 
             <p className="mt-3 text-sm font-medium text-[var(--text-primary)]">
-              {uploading ? "Uploading screenshot..." : "Add screenshot"}
+              {uploading
+                ? uploadProgress > 0
+                  ? `Uploading screenshot... ${uploadProgress}%`
+                  : "Uploading screenshot..."
+                : "Click to upload a screenshot"}
             </p>
 
             <p className="mt-1 text-xs text-[var(--text-muted)]">
-              PNG, JPEG or WebP · up to 5 MB
+              PNG, JPEG, or WebP · max 5 MB each
             </p>
+
+            {uploading && (
+              <div className="mt-4 h-1.5 w-48 overflow-hidden rounded-full bg-[var(--border)]">
+                <div
+                  className="h-full rounded-full bg-[var(--accent)] transition-[width] duration-150"
+                  style={{ width: `${Math.max(uploadProgress, 8)}%` }}
+                />
+              </div>
+            )}
 
             <input
               type="file"
@@ -782,15 +764,23 @@ export function ProjectEdit() {
               onChange={handleUpload}
             />
           </label>
-        )}
-
-        {/* Limit */}
-        {media.length === 5 && (
-          <div className="mt-5 flex items-center justify-center rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] px-5 py-4 text-xs text-[var(--text-muted)]">
-            Maximum of 5 screenshots reached. Remove one to upload another.
+        ) : (
+          <div className="mt-5 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] px-5 py-3.5 text-center text-xs text-[var(--text-muted)]">
+            Maximum of {MAX_MEDIA_COUNT} screenshots reached. Remove one to
+            upload another.
           </div>
         )}
       </section>
+
+      <ConfirmDialog
+        open={mediaToDelete !== null}
+        title="Remove screenshot"
+        description="This screenshot will be permanently removed from your project gallery."
+        confirmLabel="Remove screenshot"
+        loading={deletingMedia}
+        onConfirm={handleConfirmDeleteMedia}
+        onCancel={() => setMediaToDelete(null)}
+      />
     </main>
   );
 }
@@ -805,15 +795,16 @@ function SectionHeading({
   description: string;
 }) {
   return (
-    <div className="flex gap-4">
-      <span className="pt-1 font-mono text-xs text-[var(--text-muted)]">
+    <div className="flex gap-3.5">
+      <span className="pt-0.5 font-mono text-xs text-[var(--text-muted)]">
         {number}
       </span>
 
       <div>
-        <h2 className="text-lg font-semibold tracking-[-0.02em]">{title}</h2>
-
-        <p className="mt-1.5 text-sm leading-6 text-[var(--text-secondary)]">
+        <h2 className="text-base font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
+          {title}
+        </h2>
+        <p className="mt-1 text-sm text-[var(--text-secondary)]">
           {description}
         </p>
       </div>

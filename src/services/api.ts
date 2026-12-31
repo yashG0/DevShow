@@ -18,5 +18,9 @@ api.interceptors.request.use((config) => {
 });
 
 export function getMediaUrl(path: string) {
-  return `${API_BASE_URL}/${path.replace(/^\/+/, "")}`;
+  if (/^https?:\/\//i.test(path)) {
+    return path;
+  }
+
+  return `${API_BASE_URL.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`;
 }

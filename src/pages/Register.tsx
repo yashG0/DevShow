@@ -1,11 +1,20 @@
-import { useState, type FormEvent } from "react";
-import { ArrowRight, Check, Code2, Terminal } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { ArrowRight, Check } from "lucide-react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../auth/AuthProvider";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { getApiErrorMessage } from "../services/errors";
+import { getProfileDisplayPath } from "../utils/format";
+
+type FieldErrors = {
+  displayName?: string;
+  username?: string;
+  email?: string;
+  password?: string;
+  confirmPassword?: string;
+};
 
 export function Register() {
   const { user, register } = useAuth();
@@ -19,171 +28,169 @@ export function Register() {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+
+  useEffect(() => {
+    document.title = "Create your workspace — DevShow";
+  }, []);
 
   if (user) {
     return <Navigate to="/dashboard" replace />;
   }
 
+  function clearFieldError(field: keyof FieldErrors) {
+    if (fieldErrors[field]) {
+      setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
     setError("");
 
+    const nextErrors: FieldErrors = {};
+
     if (!displayName.trim()) {
-      setError("Enter your display name.");
-      return;
+      nextErrors.displayName = "Enter your display name.";
     }
 
-    if (!username.trim()) {
-      setError("Choose a username.");
-      return;
-    }
-
-    if (!/^[a-zA-Z0-9_]+$/.test(username)) {
-      setError("Username can only contain letters, numbers, and underscores.");
-      return;
-    }
-
-    if (username.length < 3) {
-      setError("Username must be at least 3 characters.");
-      return;
+    const cleanUsername = username.trim();
+    if (!cleanUsername) {
+      nextErrors.username = "Choose a username for your public URL.";
+    } else if (cleanUsername.length < 3) {
+      nextErrors.username = "Username must be at least 3 characters.";
+    } else if (!/^[a-zA-Z0-9_]+$/.test(cleanUsername)) {
+      nextErrors.username =
+        "Use only letters, numbers, and underscores.";
     }
 
     if (!email.trim()) {
-      setError("Enter your email address.");
-      return;
+      nextErrors.email = "Enter your email address.";
     }
 
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters.");
-      return;
+    if (!password) {
+      nextErrors.password = "Create a password.";
+    } else if (password.length < 8) {
+      nextErrors.password = "Password must be at least 8 characters.";
     }
 
-    if (password !== confirmPassword) {
-      setError("Passwords do not match.");
+    if (confirmPassword !== password) {
+      nextErrors.confirmPassword = "Passwords do not match.";
+    }
+
+    setFieldErrors(nextErrors);
+
+    if (Object.keys(nextErrors).length > 0) {
       return;
     }
 
     try {
       setLoading(true);
-
       await register({
         display_name: displayName.trim(),
-        username: username.trim(),
+        username: cleanUsername,
         email: email.trim(),
         password,
       });
-
-      navigate("/dashboard");
-    } catch (error) {
-      setError(getApiErrorMessage(error, "Unable to create your profile."));
+      navigate("/dashboard", { replace: true });
+    } catch (err) {
+      setError(
+        getApiErrorMessage(err, "Unable to create your profile. Please try again."),
+      );
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <main className="min-h-[calc(100vh-4rem)]">
-      <div className="mx-auto grid min-h-[calc(100vh-4rem)] max-w-6xl lg:grid-cols-[0.95fr_1.05fr]">
-        {/* Brand panel */}
-        <section className="relative hidden overflow-hidden border-r border-[var(--border)] lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
-          <div>
-            <Link
-              to="/"
-              className="inline-flex items-center gap-2 text-sm font-semibold"
-            >
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--accent)]">
-                <Code2 size={17} />
-              </span>
-              DevShow
-            </Link>
+    <main className="flex min-h-[calc(100vh-3.5rem)] items-center justify-center px-5 py-10 sm:px-6 lg:py-14">
+      <div className="grid w-full max-w-4xl items-center gap-10 lg:grid-cols-[0.85fr_1fr] lg:gap-14">
+        {/* Compact context column */}
+        <div className="hidden lg:block">
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--accent)]">
+            Get started
+          </p>
 
-            <div className="mt-24 max-w-lg">
-              <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.16em] text-[var(--text-muted)]">
-                <Terminal size={13} />
-                Build your presence
-              </div>
+          <h1 className="mt-3 text-3xl font-semibold leading-[1.15] tracking-[-0.035em] text-[var(--text-primary)]">
+            Set up your developer showcase in minutes.
+          </h1>
 
-              <h1 className="mt-6 text-5xl font-semibold leading-[1.05] tracking-[-0.055em] xl:text-6xl">
-                Create your
-                <br />
-                <span className="text-[var(--accent)]">developer profile.</span>
-              </h1>
+          <p className="mt-4 text-sm leading-6 text-[var(--text-secondary)]">
+            Claim your public link, add your best projects with screenshots and
+            write-ups, and share everything from one clean page.
+          </p>
 
-              <p className="mt-7 max-w-md text-base leading-7 text-[var(--text-secondary)]">
-                Put your projects, skills and developer identity in one focused
-                place you can share.
-              </p>
-            </div>
-          </div>
-
-          <div className="space-y-3">
+          <ul className="mt-7 space-y-3 border-t border-[var(--border)] pt-6">
             {[
-              "Create your developer identity",
-              "Showcase the projects you've built",
-              "Share one public profile",
+              "Public profile at your own /dev/username URL",
+              "Markdown project descriptions with live preview",
+              "Up to 5 screenshots per project with gallery viewer",
+              "Draft privately and publish when ready",
             ].map((item) => (
-              <div
+              <li
                 key={item}
-                className="flex items-center gap-3 text-sm text-[var(--text-secondary)]"
+                className="flex items-start gap-2.5 text-sm text-[var(--text-secondary)]"
               >
-                <span className="flex h-5 w-5 items-center justify-center rounded-full border border-[var(--border)] text-[var(--accent)]">
-                  <Check size={12} />
+                <span className="mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full border border-[var(--accent)]/25 bg-[var(--accent-soft)] text-[var(--accent)]">
+                  <Check size={11} strokeWidth={2.5} />
                 </span>
-                {item}
-              </div>
+                <span>{item}</span>
+              </li>
             ))}
-          </div>
-        </section>
+          </ul>
+        </div>
 
         {/* Form */}
-        <section className="flex items-center px-6 py-10 sm:px-10 lg:px-12 xl:px-16">
-          <div className="mx-auto w-full max-w-md">
-            <Link
-              to="/"
-              className="inline-flex items-center gap-2 text-sm text-[var(--text-secondary)] transition-colors hover:text-[var(--text)] lg:hidden"
-            >
-              <Code2 size={16} />
-              DevShow
-            </Link>
+        <div className="mx-auto w-full max-w-[440px]">
+          <div className="mb-6 lg:hidden">
+            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--accent)]">
+              Get started
+            </p>
+            <h1 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-[var(--text-primary)]">
+              Create your workspace
+            </h1>
+            <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
+              Set up your developer profile and start showcasing projects.
+            </p>
+          </div>
 
-            <div className="mt-8 lg:mt-0">
-              <p className="font-mono text-xs uppercase tracking-[0.14em] text-[var(--accent)]">
-                Get started
-              </p>
-
-              <h2 className="mt-3 text-3xl font-semibold tracking-[-0.045em]">
-                Create your profile.
+          <div className="rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface-elevated)] p-6 shadow-[var(--shadow-sm)] sm:p-7">
+            <div className="mb-5 hidden lg:block">
+              <h2 className="text-lg font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+                Create your workspace
               </h2>
-
-              <p className="mt-3 text-sm leading-6 text-[var(--text-secondary)]">
-                Set up your developer identity and start adding projects.
+              <p className="mt-1 text-xs text-[var(--text-muted)]">
+                Enter your details to create your public profile.
               </p>
             </div>
 
-            <form onSubmit={handleSubmit} className="mt-8 space-y-4">
-              <Input
-                label="Display name"
-                autoComplete="name"
-                value={displayName}
-                onChange={(event) => setDisplayName(event.target.value)}
-                placeholder="Yash Gaurkar"
-              />
+            <form onSubmit={handleSubmit} noValidate className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Input
+                  label="Display name"
+                  autoComplete="name"
+                  value={displayName}
+                  onChange={(event) => {
+                    setDisplayName(event.target.value);
+                    clearFieldError("displayName");
+                  }}
+                  error={fieldErrors.displayName}
+                  placeholder="Alex Rivera"
+                />
 
-              <div>
                 <Input
                   label="Username"
                   autoComplete="username"
                   value={username}
-                  onChange={(event) =>
-                    setUsername(event.target.value.toLowerCase())
-                  }
-                  placeholder="yashg"
+                  onChange={(event) => {
+                    setUsername(event.target.value.toLowerCase());
+                    clearFieldError("username");
+                  }}
+                  error={fieldErrors.username}
+                  hint={getProfileDisplayPath(username)}
+                  placeholder="alexrivera"
+                  className="font-mono text-[13px]"
                 />
-
-                <p className="mt-2 font-mono text-xs text-[var(--text-muted)]">
-                  devshow.app/dev/{username || "username"}
-                </p>
               </div>
 
               <Input
@@ -191,7 +198,11 @@ export function Register() {
                 type="email"
                 autoComplete="email"
                 value={email}
-                onChange={(event) => setEmail(event.target.value)}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  clearFieldError("email");
+                }}
+                error={fieldErrors.email}
                 placeholder="you@example.com"
               />
 
@@ -200,8 +211,13 @@ export function Register() {
                 type="password"
                 autoComplete="new-password"
                 value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder="At least 8 characters"
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  clearFieldError("password");
+                }}
+                error={fieldErrors.password}
+                hint="At least 8 characters."
+                placeholder="Create a password"
               />
 
               <Input
@@ -209,45 +225,47 @@ export function Register() {
                 type="password"
                 autoComplete="new-password"
                 value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
+                onChange={(event) => {
+                  setConfirmPassword(event.target.value);
+                  clearFieldError("confirmPassword");
+                }}
+                error={fieldErrors.confirmPassword}
                 placeholder="Repeat your password"
               />
 
               {error && (
                 <div
                   role="alert"
-                  className="rounded-[var(--radius-md)] border border-[var(--danger)]/20 bg-[var(--danger)]/10 px-4 py-3 text-sm leading-5 text-[var(--danger)]"
+                  className="rounded-[var(--radius-md)] border border-[var(--danger)]/25 bg-[var(--danger-soft)] px-3.5 py-2.5 text-xs leading-5 text-[var(--danger)]"
                 >
                   {error}
                 </div>
               )}
 
-              <div className="pt-2">
+              <div className="pt-1">
                 <Button
                   type="submit"
                   size="lg"
                   loading={loading}
                   className="w-full"
                 >
-                  {!loading && <ArrowRight size={17} />}
-                  Create developer profile
+                  Create workspace
+                  {!loading && <ArrowRight size={16} />}
                 </Button>
               </div>
             </form>
-
-            <div className="mt-7 border-t border-[var(--border)] pt-6 text-center">
-              <p className="text-sm text-[var(--text-secondary)]">
-                Already have an account?{" "}
-                <Link
-                  to="/login"
-                  className="font-medium text-[var(--accent)] transition-colors hover:text-[var(--accent-hover)]"
-                >
-                  Sign in
-                </Link>
-              </p>
-            </div>
           </div>
-        </section>
+
+          <p className="mt-5 text-center text-sm text-[var(--text-secondary)]">
+            Already have an account?{" "}
+            <Link
+              to="/login"
+              className="font-medium text-[var(--accent)] transition-colors hover:text-[var(--accent-hover)] hover:underline hover:underline-offset-4"
+            >
+              Sign in
+            </Link>
+          </p>
+        </div>
       </div>
     </main>
   );

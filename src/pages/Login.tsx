@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from "react";
-import { ArrowRight, Code2, Terminal } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { ArrowRight } from "lucide-react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../auth/AuthProvider";
@@ -15,6 +15,14 @@ export function Login() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{
+    email?: string;
+    password?: string;
+  }>({});
+
+  useEffect(() => {
+    document.title = "Sign in — DevShow";
+  }, []);
 
   if (user) {
     return <Navigate to="/dashboard" replace />;
@@ -22,165 +30,119 @@ export function Login() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
     setError("");
 
+    const nextFieldErrors: { email?: string; password?: string } = {};
+
     if (!email.trim()) {
-      setError("Enter your email address.");
-      return;
+      nextFieldErrors.email = "Enter your email address.";
     }
 
     if (!password) {
-      setError("Enter your password.");
+      nextFieldErrors.password = "Enter your password.";
+    }
+
+    setFieldErrors(nextFieldErrors);
+
+    if (Object.keys(nextFieldErrors).length > 0) {
       return;
     }
 
     try {
       setLoading(true);
-
       await login({
         email: email.trim(),
         password,
       });
-
-      navigate("/dashboard");
-    } catch (error) {
-      setError(getApiErrorMessage(error, "Unable to sign in."));
+      navigate("/dashboard", { replace: true });
+    } catch (err) {
+      setError(getApiErrorMessage(err, "Unable to sign in. Please try again."));
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <main className="min-h-[calc(100vh-4rem)]">
-      <div className="mx-auto grid min-h-[calc(100vh-4rem)] max-w-6xl lg:grid-cols-[1fr_1fr]">
-        {/* Brand panel */}
-        <section className="relative hidden overflow-hidden border-r border-[var(--border)] lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
-          <div>
-            <Link
-              to="/"
-              className="inline-flex items-center gap-2 text-sm font-semibold"
-            >
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--accent)]">
-                <Code2 size={17} />
-              </span>
-              DevShow
-            </Link>
+    <main className="flex min-h-[calc(100vh-3.5rem)] items-center justify-center px-5 py-12 sm:px-6">
+      <div className="w-full max-w-[400px]">
+        <div className="mb-7">
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--accent)]">
+            Sign in
+          </p>
 
-            <div className="mt-24 max-w-lg">
-              <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-[0.16em] text-[var(--text-muted)]">
-                <Terminal size={13} />
-                Developer showcase
+          <h1 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-[var(--text-primary)] sm:text-[1.75rem]">
+            Welcome back to DevShow
+          </h1>
+
+          <p className="mt-2 text-sm leading-6 text-[var(--text-secondary)]">
+            Sign in to manage your developer profile and projects.
+          </p>
+        </div>
+
+        <div className="rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface-elevated)] p-6 shadow-[var(--shadow-sm)] sm:p-7">
+          <form onSubmit={handleSubmit} noValidate className="space-y-4">
+            <Input
+              label="Email"
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                if (fieldErrors.email) {
+                  setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                }
+              }}
+              error={fieldErrors.email}
+              placeholder="you@example.com"
+            />
+
+            <Input
+              label="Password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                if (fieldErrors.password) {
+                  setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                }
+              }}
+              error={fieldErrors.password}
+              placeholder="Enter your password"
+            />
+
+            {error && (
+              <div
+                role="alert"
+                className="rounded-[var(--radius-md)] border border-[var(--danger)]/25 bg-[var(--danger-soft)] px-3.5 py-2.5 text-xs leading-5 text-[var(--danger)]"
+              >
+                {error}
               </div>
+            )}
 
-              <h1 className="mt-6 text-5xl font-semibold leading-[1.05] tracking-[-0.055em] xl:text-6xl">
-                Your work.
-                <br />
-                <span className="text-[var(--accent)]">Your profile.</span>
-              </h1>
-
-              <p className="mt-7 max-w-md text-base leading-7 text-[var(--text-secondary)]">
-                A focused place to present what you build, the technologies you
-                use, and the projects you're proud of.
-              </p>
-            </div>
-          </div>
-
-          <div>
-            <div className="flex flex-wrap gap-2">
-              {["Python", "React", "FastAPI", "Go"].map((item) => (
-                <span
-                  key={item}
-                  className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 font-mono text-xs text-[var(--text-secondary)]"
-                >
-                  {item}
-                </span>
-              ))}
-            </div>
-
-            <p className="mt-6 font-mono text-xs text-[var(--text-muted)]">
-              ~/build · ~/ship · ~/show
-            </p>
-          </div>
-        </section>
-
-        {/* Form */}
-        <section className="flex items-center px-6 py-12 sm:px-10 lg:px-12 xl:px-16">
-          <div className="mx-auto w-full max-w-md">
-            <Link
-              to="/"
-              className="inline-flex items-center gap-2 text-sm text-[var(--text-secondary)] transition-colors hover:text-[var(--text)] lg:hidden"
-            >
-              <Code2 size={16} />
-              DevShow
-            </Link>
-
-            <div className="mt-10 lg:mt-0">
-              <p className="font-mono text-xs uppercase tracking-[0.14em] text-[var(--accent)]">
-                Sign in
-              </p>
-
-              <h2 className="mt-3 text-3xl font-semibold tracking-[-0.045em]">
-                Welcome back.
-              </h2>
-
-              <p className="mt-3 text-sm leading-6 text-[var(--text-secondary)]">
-                Sign in to continue building your developer profile.
-              </p>
-            </div>
-
-            <form onSubmit={handleSubmit} className="mt-8 space-y-5">
-              <Input
-                label="Email"
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="you@example.com"
-              />
-
-              <Input
-                label="Password"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder="Your password"
-              />
-
-              {error && (
-                <div
-                  role="alert"
-                  className="rounded-[var(--radius-md)] border border-[var(--danger)]/20 bg-[var(--danger)]/10 px-4 py-3 text-sm leading-5 text-[var(--danger)]"
-                >
-                  {error}
-                </div>
-              )}
-
+            <div className="pt-1">
               <Button
                 type="submit"
                 size="lg"
                 loading={loading}
                 className="w-full"
               >
-                {!loading && <ArrowRight size={17} />}
                 Sign in
+                {!loading && <ArrowRight size={16} />}
               </Button>
-            </form>
-
-            <div className="mt-8 border-t border-[var(--border)] pt-6 text-center">
-              <p className="text-sm text-[var(--text-secondary)]">
-                Don't have a developer profile?{" "}
-                <Link
-                  to="/register"
-                  className="font-medium text-[var(--accent)] transition-colors hover:text-[var(--accent-hover)]"
-                >
-                  Create one
-                </Link>
-              </p>
             </div>
-          </div>
-        </section>
+          </form>
+        </div>
+
+        <p className="mt-6 text-center text-sm text-[var(--text-secondary)]">
+          New to DevShow?{" "}
+          <Link
+            to="/register"
+            className="font-medium text-[var(--accent)] transition-colors hover:text-[var(--accent-hover)] hover:underline hover:underline-offset-4"
+          >
+            Create your workspace
+          </Link>
+        </p>
       </div>
     </main>
   );

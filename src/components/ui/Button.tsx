@@ -1,11 +1,11 @@
 import { Spinner } from "./Spinner";
-import type { ButtonHTMLAttributes } from "react";
+import type { ComponentPropsWithRef } from "react";
 
-type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "dangerGhost";
 
 type ButtonSize = "sm" | "md" | "lg";
 
-type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+type ButtonProps = ComponentPropsWithRef<"button"> & {
   variant?: ButtonVariant;
   size?: ButtonSize;
   loading?: boolean;
@@ -13,17 +13,21 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    "bg-[var(--accent)] text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)]",
+    "bg-[var(--accent)] text-[var(--accent-foreground)] shadow-[var(--shadow-xs)] hover:bg-[var(--accent-hover)]",
   secondary:
-    "border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-hover)]",
-  ghost: "hover:bg-[var(--surface-hover)]",
-  danger: "bg-[var(--danger)] text-white hover:opacity-90",
+    "border border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-[var(--shadow-xs)] hover:border-[var(--border-strong)] hover:bg-[var(--surface)]",
+  ghost:
+    "text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]",
+  danger:
+    "bg-[var(--danger)] text-white shadow-[var(--shadow-xs)] hover:opacity-90",
+  dangerGhost:
+    "border border-[var(--danger)]/20 bg-[var(--danger-soft)] text-[var(--danger)] hover:bg-[var(--danger)]/15",
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
-  sm: "px-3 py-1.5 text-sm",
-  md: "px-4 py-2.5 text-sm",
-  lg: "px-5 py-3 text-base",
+  sm: "h-8 px-3 text-[13px]",
+  md: "h-9 px-4 text-sm",
+  lg: "h-11 px-5 text-sm sm:text-[15px]",
 };
 
 export function Button({
@@ -41,21 +45,21 @@ export function Button({
       className={[
         "inline-flex items-center justify-center gap-2",
         "rounded-[var(--radius-md)]",
-        "font-medium",
+        "font-medium tracking-[-0.005em]",
         "whitespace-nowrap",
         "select-none",
 
-        "transition-[background-color,border-color,color,box-shadow,transform]",
+        "transition-[background-color,border-color,color,box-shadow,transform,opacity]",
         "duration-150",
         "ease-out",
 
         "focus-visible:outline-none",
         "focus-visible:ring-2",
-        "focus-visible:ring-[var(--accent)]/30",
+        "focus-visible:ring-[var(--accent)]/40",
         "focus-visible:ring-offset-2",
         "focus-visible:ring-offset-[var(--background)]",
 
-        "active:scale-[0.98]",
+        "active:scale-[0.99]",
 
         "disabled:pointer-events-none",
         "disabled:opacity-50",

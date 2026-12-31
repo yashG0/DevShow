@@ -1,16 +1,28 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   ArrowUpRight,
+  Check,
+  ChevronLeft,
+  ChevronRight,
   Code2,
+  Copy,
   ExternalLink,
   Eye,
 } from "lucide-react";
-import { useNavigate, useParams } from "react-router-dom";
-import ReactMarkdown from "react-markdown";
+import { Link, useNavigate, useParams } from "react-router-dom";
+
+import { Button } from "../components/ui/Button";
+import { MarkdownContent } from "../components/ui/MarkdownContent";
 import { Spinner } from "../components/ui/Spinner";
+import { useToast } from "../components/ui/Toast";
 import { api, getMediaUrl } from "../services/api";
 import { getApiErrorMessage } from "../services/errors";
+import {
+  copyTextToClipboard,
+  getDisplayHostname,
+  getGitHubRepoName,
+} from "../utils/format";
 
 type PublicMedia = {
   id: number;
@@ -41,27 +53,17 @@ type PublicProjectResponse = {
   developer: PublicDeveloper;
   project: PublicProjectData;
 };
-function getGitHubRepoName(url: string) {
-  try {
-    const pathname = new URL(url).pathname.replace(/^\/|\/$/g, "");
-    const parts = pathname.split("/");
 
-    if (parts.length >= 2) {
-      return `${parts[0]}/${parts[1]}`;
-    }
-  } catch {
-    // Fall back to the original URL.
-  }
-
-  return url;
-}
 export function PublicProject() {
   const { username, slug } = useParams();
   const navigate = useNavigate();
+  const { showToast } = useToast();
+
   const [data, setData] = useState<PublicProjectResponse | null>(null);
   const [error, setError] = useState("");
   const [selectedMediaIndex, setSelectedMediaIndex] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     async function loadProject() {
@@ -75,8 +77,9 @@ export function PublicProject() {
         );
 
         setData(response.data);
-      } catch (error) {
-        setError(getApiErrorMessage(error, "Unable to load this project."));
+      } catch (err) {
+        setData(null);
+        setError(getApiErrorMessage(err, "Unable to load this project."));
       } finally {
         setLoading(false);
       }
@@ -84,6 +87,58 @@ export function PublicProject() {
 
     loadProject();
   }, [username, slug]);
+
+  const sortedMedia = useMemo(() => {
+    if (!data) return [];
+    return [...data.project.media].sort((a, b) => a.position - b.position);
+  }, [data]);
+
+  useEffect(() => {
+    if (!data) {
+      if (!loading) {
+        document.title = "Project not found — DevShow";
+      }
+      return;
+    }
+
+    document.title = `${data.project.title} — ${data.developer.display_name} · DevShow`;
+
+    const metaDesc = document.querySelector('meta[name="description"]');
+    if (metaDesc && data.project.tagline) {
+      metaDesc.setAttribute("content", data.project.tagline);
+    }
+  }, [data, loading]);
+
+  useEffect(() => {
+    if (sortedMedia.length <= 1) return;
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "ArrowLeft") {
+        setSelectedMediaIndex((current) =>
+          current === 0 ? sortedMedia.length - 1 : current - 1,
+        );
+      } else if (event.key === "ArrowRight") {
+        setSelectedMediaIndex((current) =>
+          current === sortedMedia.length - 1 ? 0 : current + 1,
+        );
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [sortedMedia.length]);
+
+  async function handleCopyLink() {
+    const ok = await copyTextToClipboard(window.location.href);
+    if (ok) {
+      setCopied(true);
+      showToast({
+        variant: "success",
+        title: "Project link copied",
+      });
+      window.setTimeout(() => setCopied(false), 2000);
+    }
+  }
 
   if (loading) {
     return (
@@ -95,68 +150,104 @@ export function PublicProject() {
 
   if (!data) {
     return (
-      <main className="mx-auto max-w-4xl px-6 py-16 lg:px-8">
+      <main className="mx-auto max-w-4xl px-5 py-12 sm:px-6 lg:px-8">
         <button
           type="button"
           onClick={() => navigate(`/dev/${username}`)}
-          className="inline-flex items-center gap-2 text-sm text-[var(--text-secondary)] hover:text-[var(--text)]"
+          className="inline-flex items-center gap-1.5 text-sm text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
         >
           <ArrowLeft size={15} />
-          {username}
+          @{username}
         </button>
 
-        <div className="mt-10 rounded-[var(--radius-lg)] border border-[var(--danger)]/20 bg-[var(--danger)]/10 p-6 text-sm text-[var(--danger)]">
-          {error || "Project not found."}
+        <div className="mt-8 rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface)] px-6 py-14 text-center">
+          <h1 className="text-xl font-semibold text-[var(--text-primary)]">
+            Project not found
+          </h1>
+          <p className="mt-2 text-sm text-[var(--text-secondary)]">
+            {error || "This project may be unpublished or removed."}
+          </p>
+          <div className="mt-6">
+            <Button
+              variant="secondary"
+              onClick={() => navigate(`/dev/${username}`)}
+            >
+              View profile
+            </Button>
+          </div>
         </div>
       </main>
     );
   }
 
   const { project, developer } = data;
-  const sortedMedia = [...project.media].sort(
-    (a, b) => a.position - b.position,
-  );
   const selectedMedia = sortedMedia[selectedMediaIndex];
 
   return (
-    <main className="mx-auto max-w-6xl px-6 py-10 lg:px-8 lg:py-14">
-      <button
-        type="button"
-        onClick={() => navigate(`/dev/${developer.username}`)}
-        className="inline-flex items-center gap-2 text-sm text-[var(--text-secondary)] transition-colors hover:text-[var(--text)]"
+    <main className="mx-auto max-w-5xl px-4 py-7 sm:px-6 sm:py-10 lg:px-8 lg:py-14">
+      <Link
+        to={`/dev/${developer.username}`}
+        className="inline-flex items-center gap-1.5 text-sm text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
       >
         <ArrowLeft size={15} />
         {developer.display_name}
-      </button>
+      </Link>
 
       {/* Header */}
-      <header className="mt-8 border-b border-[var(--border)] pb-8">
-        <p className="font-mono text-xs uppercase tracking-[0.14em] text-[var(--accent)]">
-          Project
-        </p>
+      <header className="mt-6 border-b border-[var(--border)] pb-8">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0">
+            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--accent)]">
+              Project
+            </p>
 
-        <div className="mt-3 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-4xl font-semibold tracking-[-0.045em] sm:text-5xl lg:text-6xl">
+            <h1 className="mt-2 text-3xl font-semibold tracking-[-0.035em] text-[var(--text-primary)] sm:text-4xl lg:text-[2.75rem]">
               {project.title}
             </h1>
 
-            <p className="mt-4 max-w-3xl text-lg leading-8 text-[var(--text-secondary)]">
+            <p className="mt-3 max-w-2xl text-base leading-7 text-[var(--text-secondary)] sm:text-lg">
               {project.tagline}
             </p>
+
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--text-muted)]">
+              <span className="inline-flex items-center gap-1.5 tabular-nums">
+                <Eye size={13} />
+                {project.view_count}{" "}
+                {project.view_count === 1 ? "view" : "views"}
+              </span>
+
+              <Link
+                to={`/dev/${developer.username}`}
+                className="font-mono transition-colors hover:text-[var(--text-primary)]"
+              >
+                @{developer.username}
+              </Link>
+            </div>
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={handleCopyLink}
+            >
+              {copied ? (
+                <Check size={14} className="text-[var(--success)]" />
+              ) : (
+                <Copy size={14} />
+              )}
+              {copied ? "Copied" : "Share"}
+            </Button>
+
             {project.github_url && (
               <a
                 href={project.github_url}
                 target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text)]"
+                rel="noopener noreferrer"
+                className="inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] px-3.5 text-sm font-medium text-[var(--text-primary)] shadow-[var(--shadow-xs)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--surface)]"
               >
-                <Code2 size={15} />
+                <Code2 size={14} />
                 Source
-                <ArrowUpRight size={13} />
               </a>
             )}
 
@@ -164,65 +255,85 @@ export function PublicProject() {
               <a
                 href={project.demo_url}
                 target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-2 rounded-md bg-[var(--accent)] px-4 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90"
+                rel="noopener noreferrer"
+                className="inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--accent)] px-4 text-sm font-medium text-[var(--accent-foreground)] shadow-[var(--shadow-xs)] transition-colors hover:bg-[var(--accent-hover)]"
               >
                 Live demo
-                <ArrowUpRight size={13} />
+                <ArrowUpRight size={14} />
               </a>
             )}
           </div>
-        </div>
-
-        <div className="mt-6 flex flex-wrap items-center gap-4 text-xs text-[var(--text-muted)]">
-          <span className="inline-flex items-center gap-1.5">
-            <Eye size={14} />
-            {project.view_count} views
-          </span>
-
-          <span className="font-mono">@{developer.username}</span>
         </div>
       </header>
 
       {/* Screenshots */}
       {sortedMedia.length > 0 && (
         <section className="pt-8">
-          {/* Main viewer */}
-          <div className="overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)]">
-            <div className="relative flex min-h-[220px] items-center justify-center bg-[var(--background)] p-3 sm:min-h-[500px] sm:p-5 lg:min-h-[560px]">
+          <div className="overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface)]">
+            <div className="relative flex aspect-[16/9] items-center justify-center p-2 sm:p-4">
               <img
                 src={getMediaUrl(selectedMedia.path)}
                 alt={selectedMedia.alt ?? project.title}
-                className="max-h-[620px] w-full rounded-md object-contain"
+                className="max-h-full w-full rounded-[var(--radius-md)] object-contain"
               />
 
-              <div className="absolute bottom-5 right-5 rounded-md border border-[var(--border)] bg-[var(--surface)]/90 px-2.5 py-1 font-mono text-xs text-[var(--text-muted)] backdrop-blur">
+              {sortedMedia.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Previous screenshot"
+                    onClick={() =>
+                      setSelectedMediaIndex((current) =>
+                        current === 0 ? sortedMedia.length - 1 : current - 1,
+                      )
+                    }
+                    className="absolute left-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-elevated)]/90 text-[var(--text-primary)] shadow-[var(--shadow-xs)] backdrop-blur-sm transition-colors hover:bg-[var(--surface-elevated)]"
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-label="Next screenshot"
+                    onClick={() =>
+                      setSelectedMediaIndex((current) =>
+                        current === sortedMedia.length - 1 ? 0 : current + 1,
+                      )
+                    }
+                    className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-elevated)]/90 text-[var(--text-primary)] shadow-[var(--shadow-xs)] backdrop-blur-sm transition-colors hover:bg-[var(--surface-elevated)]"
+                  >
+                    <ChevronRight size={16} />
+                  </button>
+                </>
+              )}
+
+              <span className="absolute bottom-3 right-3 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-elevated)]/92 px-2 py-0.5 font-mono text-[11px] text-[var(--text-secondary)] backdrop-blur-sm">
                 {selectedMediaIndex + 1} / {sortedMedia.length}
-              </div>
+              </span>
             </div>
           </div>
 
-          {/* Thumbnail navigation */}
           {sortedMedia.length > 1 && (
-            <div className="mt-4 flex gap-3 overflow-x-auto pb-2">
+            <div className="mt-3 flex gap-2.5 overflow-x-auto pb-1">
               {sortedMedia.map((media, index) => (
                 <button
                   key={media.id}
                   type="button"
                   onClick={() => setSelectedMediaIndex(index)}
-                  className={`group shrink-0 overflow-hidden rounded-lg border transition-all ${
-                    index === selectedMediaIndex
-                      ? "border-[var(--accent)] ring-2 ring-[var(--accent)]/20"
-                      : "border-[var(--border)] opacity-70 hover:opacity-100"
-                  }`}
                   aria-label={`View screenshot ${index + 1}`}
+                  aria-pressed={index === selectedMediaIndex}
+                  className={[
+                    "shrink-0 overflow-hidden rounded-[var(--radius-md)] border transition-all",
+                    index === selectedMediaIndex
+                      ? "border-[var(--accent)] ring-2 ring-[var(--accent)]/25"
+                      : "border-[var(--border)] opacity-70 hover:opacity-100",
+                  ].join(" ")}
                 >
                   <img
                     src={getMediaUrl(media.path)}
-                    alt={
-                      media.alt ?? `${project.title} screenshot ${index + 1}`
-                    }
-                    className="h-20 w-32 object-cover sm:h-24 sm:w-40"
+                    alt={media.alt ?? `${project.title} screenshot ${index + 1}`}
+                    loading="lazy"
+                    className="h-16 w-28 object-cover sm:h-20 sm:w-36"
                   />
                 </button>
               ))}
@@ -231,64 +342,76 @@ export function PublicProject() {
         </section>
       )}
 
-      {/* Content */}
-      <section className="grid gap-12 border-t border-[var(--border)] py-12 lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-16">
-        <article>
-          <div className="prose-content">
-            <ReactMarkdown>{project.description_md}</ReactMarkdown>
-          </div>
+      {/* Description & details */}
+      <section className="grid gap-10 py-10 lg:grid-cols-[minmax(0,1fr)_260px] lg:gap-14">
+        <article className="min-w-0">
+          <MarkdownContent content={project.description_md} />
         </article>
 
         <aside>
-          <div className="lg:sticky lg:top-24">
-            <h2 className="font-mono text-xs uppercase tracking-[0.14em] text-[var(--text-muted)]">
-              Built with
-            </h2>
+          <div className="space-y-7 lg:sticky lg:top-20">
+            {project.tech.length > 0 && (
+              <div>
+                <h2 className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                  Technologies
+                </h2>
 
-            <div className="mt-4 flex flex-wrap gap-2">
-              {project.tech.map((item) => (
-                <span
-                  key={item}
-                  className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 font-mono text-xs text-[var(--text-secondary)]"
-                >
-                  {item}
-                </span>
-              ))}
-            </div>
-
-            <div className="mt-8 border-t border-[var(--border)] pt-6">
-              <p className="text-xs text-[var(--text-muted)]">Built by</p>
-
-              <button
-                type="button"
-                onClick={() => navigate(`/dev/${developer.username}`)}
-                className="mt-2 text-sm font-medium hover:text-[var(--accent)]"
-              >
-                {developer.display_name}
-              </button>
-            </div>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {project.tech.map((item) => (
+                    <span
+                      key={item}
+                      className="rounded border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 font-mono text-xs text-[var(--text-secondary)]"
+                    >
+                      {item}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {(project.github_url || project.demo_url) && (
-              <div className="mt-8 border-t border-[var(--border)] pt-6">
-                <p className="font-mono text-xs uppercase tracking-[0.14em] text-[var(--text-muted)]">
+              <div className="border-t border-[var(--border)] pt-6">
+                <h2 className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
                   Links
-                </p>
+                </h2>
 
                 <div className="mt-3 space-y-2">
                   {project.github_url && (
                     <ProjectLink
                       href={project.github_url}
-                      label="GitHub"
+                      label="GitHub repository"
                       detail={getGitHubRepoName(project.github_url)}
                     />
                   )}
 
                   {project.demo_url && (
-                    <ProjectLink href={project.demo_url} label="Live demo" />
+                    <ProjectLink
+                      href={project.demo_url}
+                      label="Live application"
+                      detail={getDisplayHostname(project.demo_url)}
+                    />
                   )}
                 </div>
               </div>
             )}
+
+            <div className="border-t border-[var(--border)] pt-6">
+              <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                Built by
+              </p>
+
+              <Link
+                to={`/dev/${developer.username}`}
+                className="mt-2.5 block rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] px-3.5 py-2.5 transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--surface)]"
+              >
+                <span className="block text-sm font-medium text-[var(--text-primary)]">
+                  {developer.display_name}
+                </span>
+                <span className="block font-mono text-xs text-[var(--text-muted)]">
+                  @{developer.username}
+                </span>
+              </Link>
+            </div>
           </div>
         </aside>
       </section>
@@ -309,14 +432,15 @@ function ProjectLink({
     <a
       href={href}
       target="_blank"
-      rel="noreferrer"
-      className="flex items-center justify-between gap-4 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3.5 py-3 text-sm transition-colors hover:bg-[var(--surface-hover)]"
+      rel="noopener noreferrer"
+      className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] px-3.5 py-2.5 transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--surface)]"
     >
       <span className="min-w-0">
-        <span className="block font-medium">{label}</span>
-
+        <span className="block text-[13px] font-medium text-[var(--text-primary)]">
+          {label}
+        </span>
         {detail && (
-          <span className="mt-0.5 block truncate font-mono text-xs text-[var(--text-muted)]">
+          <span className="mt-0.5 block truncate font-mono text-[11px] text-[var(--text-muted)]">
             {detail}
           </span>
         )}
