@@ -20,6 +20,7 @@ import { Avatar } from "../components/ui/Avatar";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
+import { ProjectThumbnailPlaceholder } from "../components/ui/ProjectThumbnailPlaceholder";
 import { Spinner } from "../components/ui/Spinner";
 import { useToast } from "../components/ui/Toast";
 import { api, getMediaUrl } from "../services/api";
@@ -637,14 +638,14 @@ function ProjectRow({
 
   return (
     <article className="group flex flex-col gap-4 p-4 transition-colors hover:bg-[var(--surface)]/70 sm:flex-row sm:items-start sm:p-5">
-      {/* Thumbnail (only rendered when a project has media) */}
-      {showCover && coverSrc && (
-        <button
-          type="button"
-          onClick={onOpen}
-          aria-label={`Open ${project.title}`}
-          className="relative aspect-[16/9] w-full shrink-0 overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] text-left transition-colors hover:border-[var(--border-strong)] sm:w-40"
-        >
+      {/* Thumbnail (always rendered for consistent row alignment) */}
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={`Open ${project.title}`}
+        className="relative aspect-[16/9] w-full shrink-0 overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] text-left transition-colors hover:border-[var(--border-strong)] sm:w-40"
+      >
+        {showCover && coverSrc ? (
           <img
             src={coverSrc}
             alt={coverMedia?.alt || `${project.title} preview`}
@@ -652,8 +653,14 @@ function ProjectRow({
             onError={() => setFailedImageSrc(coverSrc)}
             className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
           />
-        </button>
-      )}
+        ) : (
+          <ProjectThumbnailPlaceholder
+            title={project.title}
+            tech={project.tech}
+            compact
+          />
+        )}
+      </button>
 
       {/* Main details */}
       <div className="min-w-0 flex-1">

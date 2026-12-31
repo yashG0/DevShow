@@ -15,6 +15,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 import { Avatar } from "../components/ui/Avatar";
 import { Button } from "../components/ui/Button";
+import { ProjectThumbnailPlaceholder } from "../components/ui/ProjectThumbnailPlaceholder";
 import { Spinner } from "../components/ui/Spinner";
 import { useToast } from "../components/ui/Toast";
 import { api, getMediaUrl } from "../services/api";
@@ -284,12 +285,11 @@ export function PublicProfile() {
           </div>
         ) : hasAnyMedia ? (
           <div className="mt-7 grid gap-5 sm:grid-cols-2">
-            {profile.projects.map((project, index) => (
+            {profile.projects.map((project) => (
               <ProjectCard
                 key={project.id}
                 project={project}
                 username={profile.username}
-                index={index + 1}
               />
             ))}
           </div>
@@ -313,11 +313,9 @@ export function PublicProfile() {
 function ProjectCard({
   project,
   username,
-  index,
 }: {
   project: PublicProject;
   username: string;
-  index: number;
 }) {
   const cover = [...(project.media ?? [])].sort(
     (a, b) => a.position - b.position,
@@ -340,12 +338,10 @@ function ProjectCard({
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
           />
         ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-[var(--text-muted)]">
-            <Code2 size={20} strokeWidth={1.6} />
-            <span className="font-mono text-[11px]">
-              {String(index).padStart(2, "0")}
-            </span>
-          </div>
+          <ProjectThumbnailPlaceholder
+            title={project.title}
+            tech={project.tech}
+          />
         )}
       </Link>
 
