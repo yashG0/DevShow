@@ -1,6 +1,5 @@
 import {
   ChevronDown,
-  Code2,
   ExternalLink,
   FolderGit2,
   Home,
@@ -93,158 +92,160 @@ export function Navbar() {
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--background)]/92 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-40 border-b border-[var(--border)]/80 bg-[var(--background)]/82 backdrop-blur-lg">
+      <div className="mx-auto grid h-14 max-w-7xl grid-cols-[auto_1fr_auto] items-center gap-4 px-4 sm:px-6 lg:px-8">
         {/* Brand */}
         <Link
           to="/"
-          className="group inline-flex shrink-0 items-center gap-2 rounded-[var(--radius-sm)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40"
+          className="group inline-flex shrink-0 items-center gap-2 rounded-[var(--radius-sm)] py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40"
         >
-          <span className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--accent)] shadow-[var(--shadow-xs)] transition-colors group-hover:border-[var(--border-strong)]">
-            <Code2 size={15} strokeWidth={2.2} />
-          </span>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            className="h-5 w-5 text-[var(--accent)] transition-transform duration-150 group-hover:scale-105"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.25"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M9.5 6.5 4 12l5.5 5.5" />
+            <path d="M14.5 6.5 20 12l-5.5 5.5" />
+          </svg>
 
-          <span className="text-[15px] font-semibold tracking-[-0.025em] text-[var(--text-primary)]">
+          <span className="text-[15px] font-semibold tracking-[-0.03em] text-[var(--text-primary)]">
             DevShow
           </span>
         </Link>
 
-        {/* Desktop navigation */}
-        <nav
-          aria-label="Main"
-          className="ml-4 hidden items-center gap-1 md:flex"
-        >
-          <NavItem to="/" end icon={<Home size={14} />}>
-            Home
-          </NavItem>
-
-          {user && (
-            <>
-              <NavItem to="/dashboard" icon={<FolderGit2 size={14} />}>
-                Workspace
-              </NavItem>
-              <NavItem
-                to={`/dev/${user.username}`}
-                icon={<ExternalLink size={14} />}
-              >
-                Public profile
-              </NavItem>
-            </>
-          )}
-        </nav>
+        {/* Centered clean text navigation (desktop, signed in) */}
+        {user ? (
+          <nav
+            aria-label="Main"
+            className="hidden h-full items-center justify-center gap-7 md:flex"
+          >
+            <NavItem to="/" end>
+              Home
+            </NavItem>
+            <NavItem to="/dashboard">Workspace</NavItem>
+            <NavItem to={`/dev/${user.username}`}>Profile</NavItem>
+          </nav>
+        ) : (
+          <div aria-hidden="true" />
+        )}
 
         {/* Right controls */}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="col-start-3 flex items-center justify-end gap-2">
+          {user && (
+            <button
+              type="button"
+              onClick={() => navigate("/projects/new")}
+              className="hidden h-8 items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--accent)] px-3 text-[13px] font-medium text-[var(--accent-foreground)] transition-colors hover:bg-[var(--accent-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)] md:inline-flex"
+            >
+              <Plus size={14} strokeWidth={2.2} />
+              New
+            </button>
+          )}
+
           <ThemeSwitcher />
 
           {user ? (
-            <>
-              <div className="hidden h-4 w-px bg-[var(--border)] md:block" />
+            <div ref={accountRef} className="relative hidden md:block">
+              <button
+                type="button"
+                onClick={() =>
+                  setOpenAccountPath((current) =>
+                    current === pathname ? null : pathname,
+                  )
+                }
+                aria-expanded={accountOpen}
+                aria-haspopup="menu"
+                aria-label={`Account menu (${user.display_name})`}
+                className="inline-flex h-8 items-center gap-1 rounded-full pl-0.5 pr-1.5 transition-colors hover:bg-[var(--surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40"
+              >
+                <Avatar
+                  name={user.display_name}
+                  src={user.avatar_path}
+                  size="sm"
+                  className="!h-7 !w-7 !text-[11px]"
+                />
 
-              {/* Account menu (desktop) */}
-              <div ref={accountRef} className="relative hidden md:block">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setOpenAccountPath((current) =>
-                      current === pathname ? null : pathname,
-                    )
-                  }
-                  aria-expanded={accountOpen}
-                  aria-haspopup="menu"
-                  aria-label="Account menu"
-                  className="inline-flex h-8 items-center gap-2 rounded-[var(--radius-md)] border border-transparent px-1.5 pr-2 text-left transition-colors hover:border-[var(--border)] hover:bg-[var(--surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40"
+                <ChevronDown
+                  size={13}
+                  className={[
+                    "text-[var(--text-muted)] transition-transform duration-150",
+                    accountOpen ? "rotate-180" : "",
+                  ].join(" ")}
+                />
+              </button>
+
+              {accountOpen && (
+                <div
+                  role="menu"
+                  className="animate-toast-in absolute right-0 top-full z-50 mt-2 w-60 overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-elevated)] shadow-[var(--shadow-md)]"
                 >
-                  <Avatar
-                    name={user.display_name}
-                    src={user.avatar_path}
-                    size="sm"
-                    className="!h-6 !w-6 !text-[10px]"
-                  />
-
-                  <span className="max-w-28 truncate text-[13px] font-medium text-[var(--text-primary)]">
-                    {user.display_name}
-                  </span>
-
-                  <ChevronDown
-                    size={13}
-                    className={[
-                      "text-[var(--text-muted)] transition-transform duration-150",
-                      accountOpen ? "rotate-180" : "",
-                    ].join(" ")}
-                  />
-                </button>
-
-                {accountOpen && (
-                  <div
-                    role="menu"
-                    className="animate-toast-in absolute right-0 top-full z-50 mt-2 w-60 overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-elevated)] shadow-[var(--shadow-md)]"
-                  >
-                    <div className="border-b border-[var(--border)] px-3.5 py-3">
-                      <p className="truncate text-sm font-medium text-[var(--text-primary)]">
-                        {user.display_name}
-                      </p>
-                      <p className="truncate font-mono text-[11px] text-[var(--text-muted)]">
-                        @{user.username}
-                      </p>
-                    </div>
-
-                    <div className="p-1.5">
-                      <AccountMenuItem
-                        icon={<FolderGit2 size={14} />}
-                        onClick={() => navigate("/dashboard")}
-                      >
-                        Workspace
-                      </AccountMenuItem>
-
-                      <AccountMenuItem
-                        icon={<Plus size={14} />}
-                        onClick={() => navigate("/projects/new")}
-                      >
-                        New project
-                      </AccountMenuItem>
-
-                      <AccountMenuItem
-                        icon={<UserIcon size={14} />}
-                        onClick={() => navigate("/profile")}
-                      >
-                        Profile settings
-                      </AccountMenuItem>
-
-                      <AccountMenuItem
-                        icon={<ExternalLink size={14} />}
-                        onClick={() => navigate(`/dev/${user.username}`)}
-                      >
-                        Public profile
-                      </AccountMenuItem>
-                    </div>
-
-                    <div className="border-t border-[var(--border)] p-1.5">
-                      <AccountMenuItem
-                        icon={<LogOut size={14} />}
-                        destructive
-                        onClick={handleLogout}
-                      >
-                        Log out
-                      </AccountMenuItem>
-                    </div>
+                  <div className="border-b border-[var(--border)] px-3.5 py-3">
+                    <p className="truncate text-sm font-medium text-[var(--text-primary)]">
+                      {user.display_name}
+                    </p>
+                    <p className="truncate font-mono text-[11px] text-[var(--text-muted)]">
+                      @{user.username}
+                    </p>
                   </div>
-                )}
-              </div>
-            </>
-          ) : (
-            <div className="hidden items-center gap-2 md:flex">
-              <div className="h-4 w-px bg-[var(--border)]" />
 
+                  <div className="p-1.5">
+                    <AccountMenuItem
+                      icon={<FolderGit2 size={14} />}
+                      onClick={() => navigate("/dashboard")}
+                    >
+                      Workspace
+                    </AccountMenuItem>
+
+                    <AccountMenuItem
+                      icon={<Plus size={14} />}
+                      onClick={() => navigate("/projects/new")}
+                    >
+                      New project
+                    </AccountMenuItem>
+
+                    <AccountMenuItem
+                      icon={<UserIcon size={14} />}
+                      onClick={() => navigate("/profile")}
+                    >
+                      Profile settings
+                    </AccountMenuItem>
+
+                    <AccountMenuItem
+                      icon={<ExternalLink size={14} />}
+                      onClick={() => navigate(`/dev/${user.username}`)}
+                    >
+                      Public profile
+                    </AccountMenuItem>
+                  </div>
+
+                  <div className="border-t border-[var(--border)] p-1.5">
+                    <AccountMenuItem
+                      icon={<LogOut size={14} />}
+                      destructive
+                      onClick={handleLogout}
+                    >
+                      Log out
+                    </AccountMenuItem>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="hidden items-center gap-1 md:flex">
               <NavLink
                 to="/login"
-                className="inline-flex h-8 items-center rounded-[var(--radius-md)] px-3 text-[13px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                className="inline-flex h-8 items-center rounded-[var(--radius-md)] px-3 text-[13px] font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
               >
                 Sign in
               </NavLink>
 
               <Button size="sm" onClick={() => navigate("/register")}>
-                Create workspace
+                Create profile
               </Button>
             </div>
           )}
@@ -260,9 +261,9 @@ export function Navbar() {
             aria-expanded={menuOpen}
             aria-controls="mobile-navigation"
             aria-label={menuOpen ? "Close menu" : "Open menu"}
-            className="inline-flex h-9 w-9 touch-manipulation items-center justify-center rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] md:hidden"
+            className="inline-flex h-9 w-9 touch-manipulation items-center justify-center rounded-[var(--radius-md)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] md:hidden"
           >
-            {menuOpen ? <X size={17} /> : <Menu size={17} />}
+            {menuOpen ? <X size={18} /> : <Menu size={18} />}
           </button>
         </div>
       </div>
@@ -273,7 +274,7 @@ export function Navbar() {
           id="mobile-navigation"
           className="animate-fade-in max-h-[calc(100vh-3.5rem)] overflow-y-auto border-t border-[var(--border)] bg-[var(--background)] md:hidden"
         >
-          <div className="mx-auto max-w-6xl space-y-1 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
+          <div className="mx-auto max-w-7xl space-y-1 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
             {user && (
               <div className="mb-2 flex items-center gap-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5">
                 <Avatar
@@ -338,7 +339,7 @@ export function Navbar() {
                   Sign in
                 </Button>
                 <Button size="md" onClick={() => navigate("/register")}>
-                  Get started
+                  Create profile
                 </Button>
               </div>
             )}
@@ -352,12 +353,10 @@ export function Navbar() {
 function NavItem({
   to,
   end,
-  icon,
   children,
 }: {
   to: string;
   end?: boolean;
-  icon: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -366,14 +365,13 @@ function NavItem({
       end={end}
       className={({ isActive }) =>
         [
-          "inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-md)] px-2.5 text-[13px] font-medium transition-colors",
+          "relative inline-flex h-full items-center text-[13.5px] transition-colors",
           isActive
-            ? "bg-[var(--surface)] text-[var(--text-primary)]"
-            : "text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]",
+            ? "font-medium text-[var(--text-primary)] after:absolute after:inset-x-0 after:bottom-0 after:h-[1.5px] after:bg-[var(--accent)]"
+            : "text-[var(--text-muted)] hover:text-[var(--text-primary)]",
         ].join(" ")
       }
     >
-      {icon}
       {children}
     </NavLink>
   );

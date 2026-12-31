@@ -69,11 +69,11 @@ export function ThemeSwitcher() {
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-haspopup="dialog"
+        title={`Theme: ${currentTheme?.label ?? theme}`}
         aria-label={`Change theme (current: ${currentTheme?.label ?? theme})`}
-        className="inline-flex h-9 min-w-9 touch-manipulation items-center justify-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] px-2.5 text-xs font-medium text-[var(--text-secondary)] shadow-[var(--shadow-xs)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 md:h-8 md:min-w-0"
+        className="inline-flex h-9 w-9 touch-manipulation items-center justify-center rounded-[var(--radius-md)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 md:h-8 md:w-8"
       >
-        {mode === "light" ? <Sun size={14} /> : <Moon size={14} />}
-        <span className="hidden sm:inline">{currentTheme?.label}</span>
+        {mode === "light" ? <Sun size={16} /> : <Moon size={16} />}
       </button>
 
       {open && (
