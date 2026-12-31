@@ -2,13 +2,19 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { useAuth } from "../auth/AuthProvider";
+import { useTheme } from "../theme/ThemeProvider";
 
-const PREVIEW_IMAGE_SRC = "/images/profile-preview.png";
+const LIGHT_PREVIEW_SRC = "/images/profile-preview.png";
+const DARK_PREVIEW_SRC = "/images/profile-preview-dark.png";
 
 export function Home() {
   const { user } = useAuth();
+  const { mode } = useTheme();
   const navigate = useNavigate();
-  const [imageMissing, setImageMissing] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+
+  const previewSrc = mode === "dark" ? DARK_PREVIEW_SRC : LIGHT_PREVIEW_SRC;
+  const imageMissing = failedSrc === previewSrc;
 
   useEffect(() => {
     document.title = "DevShow — One link for your projects";
@@ -54,16 +60,16 @@ export function Home() {
                 <p className="mt-2 max-w-md text-sm leading-6 text-[var(--ed-muted)]">
                   Add a real screenshot at{" "}
                   <code className="rounded border border-[var(--ed-border)] bg-[var(--ed-bg)] px-1.5 py-0.5 font-mono text-[13px] text-[var(--ed-text)]">
-                    public/images/profile-preview.png
+                    public{previewSrc}
                   </code>{" "}
                   to display it here.
                 </p>
               </div>
             ) : (
               <img
-                src={PREVIEW_IMAGE_SRC}
+                src={previewSrc}
                 alt="A real public developer profile on DevShow displaying a short bio, social links, and published projects."
-                onError={() => setImageMissing(true)}
+                onError={() => setFailedSrc(previewSrc)}
                 className="block h-auto w-full object-cover"
               />
             )}
