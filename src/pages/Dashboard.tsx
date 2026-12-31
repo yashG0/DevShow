@@ -241,16 +241,17 @@ export function Dashboard() {
   const publicUrlPath = user?.username ? `/dev/${user.username}` : "";
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
+    <main className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-10 lg:px-8">
       {/* Workspace header */}
-      <section className="border-b border-[var(--border)] pb-7">
+      <section className="border-b border-[var(--border)] pb-6 sm:pb-7">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-          <div className="flex min-w-0 items-start gap-4">
+          <div className="flex min-w-0 items-start gap-3.5 sm:gap-4">
             <Avatar
               name={user?.display_name ?? "Developer"}
               src={user?.avatar_path}
               size="lg"
               rounded="xl"
+              className="!h-12 !w-12 sm:!h-14 sm:!w-14"
             />
 
             <div className="min-w-0">
@@ -308,36 +309,41 @@ export function Dashboard() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleCopyProfileLink}
-            >
-              {copiedLink ? (
-                <Check size={14} className="text-[var(--success)]" />
-              ) : (
-                <Copy size={14} />
-              )}
-              {copiedLink ? "Copied" : "Copy link"}
-            </Button>
-
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => navigate("/profile")}
-            >
-              <Pencil size={13} />
-              Edit profile
-            </Button>
-
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:shrink-0">
             <Button
               size="sm"
               onClick={() => navigate(`/dev/${user?.username}`)}
+              className="w-full sm:order-3 sm:w-auto"
             >
               View profile
               <ArrowUpRight size={14} />
             </Button>
+
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleCopyProfileLink}
+                className="w-full sm:w-auto"
+              >
+                {copiedLink ? (
+                  <Check size={14} className="text-[var(--success)]" />
+                ) : (
+                  <Copy size={14} />
+                )}
+                {copiedLink ? "Copied" : "Copy link"}
+              </Button>
+
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => navigate("/profile")}
+                className="w-full sm:w-auto"
+              >
+                <Pencil size={13} />
+                Edit profile
+              </Button>
+            </div>
           </div>
         </div>
       </section>
@@ -470,7 +476,7 @@ export function Dashboard() {
                 onChange={(event) => setSearchQuery(event.target.value)}
                 placeholder="Search title or tech..."
                 aria-label="Search projects"
-                className="h-9 w-full rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] pl-9 pr-8 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none transition-colors hover:border-[var(--border-strong)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20"
+                className="h-10 w-full rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] pl-9 pr-8 text-base text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none transition-colors hover:border-[var(--border-strong)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20 sm:h-9 sm:text-sm"
               />
               {searchQuery && (
                 <button
@@ -771,13 +777,13 @@ function ProjectRow({
       </div>
 
       {/* Actions */}
-      <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--border)] pt-3 sm:shrink-0 sm:flex-nowrap sm:border-0 sm:pt-0">
+      <div className="flex items-center gap-2 border-t border-[var(--border)] pt-3 sm:shrink-0 sm:flex-nowrap sm:gap-1.5 sm:border-0 sm:pt-0">
         <Button
           variant="ghost"
           size="sm"
           loading={toggling}
           onClick={onTogglePublish}
-          className="text-xs"
+          className="flex-1 text-xs sm:flex-initial"
         >
           {project.is_published ? "Unpublish" : "Publish"}
         </Button>
@@ -787,6 +793,7 @@ function ProjectRow({
           size="sm"
           onClick={onEdit}
           aria-label={`Edit ${project.title}`}
+          className="flex-1 sm:flex-initial"
         >
           <Pencil size={13} />
           Edit
@@ -796,7 +803,7 @@ function ProjectRow({
           type="button"
           onClick={onDelete}
           aria-label={`Delete ${project.title}`}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-md)] border border-transparent text-[var(--text-muted)] transition-colors hover:border-[var(--danger)]/20 hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--danger)]/40"
+          className="inline-flex h-9 w-9 shrink-0 touch-manipulation items-center justify-center rounded-[var(--radius-md)] border border-[var(--border)] text-[var(--text-muted)] transition-colors hover:border-[var(--danger)]/20 hover:bg-[var(--danger-soft)] hover:text-[var(--danger)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--danger)]/40 sm:h-8 sm:w-8 sm:border-transparent"
         >
           <Trash2 size={14} />
         </button>

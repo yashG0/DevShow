@@ -213,32 +213,32 @@ export function PublicProject() {
   const selectedMedia = sortedMedia[selectedMediaIndex];
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-7 sm:px-6 sm:py-10 lg:px-8 lg:py-14">
+    <main className="mx-auto max-w-5xl px-4 py-5 sm:px-6 sm:py-10 lg:px-8 lg:py-14">
       <Link
         to={`/dev/${developer.username}`}
-        className="inline-flex items-center gap-1.5 text-sm text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+        className="inline-flex min-h-9 touch-manipulation items-center gap-1.5 text-sm text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
       >
         <ArrowLeft size={15} />
         {developer.display_name}
       </Link>
 
       {/* Header */}
-      <header className="mt-6 border-b border-[var(--border)] pb-8">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+      <header className="mt-4 border-b border-[var(--border)] pb-6 sm:mt-6 sm:pb-8">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
             <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--accent)]">
               Project
             </p>
 
-            <h1 className="mt-2 text-3xl font-semibold tracking-[-0.035em] text-[var(--text-primary)] sm:text-4xl lg:text-[2.75rem]">
+            <h1 className="mt-1.5 text-[1.75rem] font-semibold leading-[1.15] tracking-[-0.03em] text-[var(--text-primary)] sm:mt-2 sm:text-4xl lg:text-[2.75rem]">
               {project.title}
             </h1>
 
-            <p className="mt-3 max-w-2xl text-base leading-7 text-[var(--text-secondary)] sm:text-lg">
+            <p className="mt-2.5 max-w-2xl text-[15px] leading-6 text-[var(--text-secondary)] sm:mt-3 sm:text-lg sm:leading-7">
               {project.tagline}
             </p>
 
-            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--text-muted)]">
+            <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[var(--text-muted)] sm:mt-4">
               <span className="inline-flex items-center gap-1.5 tabular-nums">
                 <Eye size={13} />
                 {project.view_count}{" "}
@@ -254,50 +254,58 @@ export function PublicProject() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={handleCopyLink}
-            >
-              {copied ? (
-                <Check size={14} className="text-[var(--success)]" />
-              ) : (
-                <Copy size={14} />
-              )}
-              {copied ? "Copied" : "Share"}
-            </Button>
-
-            {project.github_url && (
-              <a
-                href={project.github_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] px-3.5 text-sm font-medium text-[var(--text-primary)] shadow-[var(--shadow-xs)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--surface)]"
-              >
-                <Code2 size={14} />
-                Source
-              </a>
-            )}
-
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:shrink-0">
             {project.demo_url && (
               <a
                 href={project.demo_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--accent)] px-4 text-sm font-medium text-[var(--accent-foreground)] shadow-[var(--shadow-xs)] transition-colors hover:bg-[var(--accent-hover)]"
+                className="inline-flex h-11 w-full touch-manipulation items-center justify-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--accent)] px-4 text-sm font-medium text-[var(--accent-foreground)] shadow-[var(--shadow-xs)] transition-colors hover:bg-[var(--accent-hover)] sm:order-3 sm:h-9 sm:w-auto"
               >
                 Live demo
                 <ArrowUpRight size={14} />
               </a>
             )}
+
+            <div
+              className={[
+                "grid gap-2 sm:flex sm:items-center",
+                project.github_url ? "grid-cols-2" : "grid-cols-1",
+              ].join(" ")}
+            >
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={handleCopyLink}
+                className="w-full sm:w-auto"
+              >
+                {copied ? (
+                  <Check size={14} className="text-[var(--success)]" />
+                ) : (
+                  <Copy size={14} />
+                )}
+                {copied ? "Copied" : "Share"}
+              </Button>
+
+              {project.github_url && (
+                <a
+                  href={project.github_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-10 w-full touch-manipulation items-center justify-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] px-3.5 text-sm font-medium text-[var(--text-primary)] shadow-[var(--shadow-xs)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--surface)] sm:h-9 sm:w-auto"
+                >
+                  <Code2 size={14} />
+                  Source
+                </a>
+              )}
+            </div>
           </div>
         </div>
       </header>
 
       {/* Screenshots */}
       {sortedMedia.length > 0 && (
-        <section className="pt-8">
+        <section className="pt-6 sm:pt-8">
           <div className="overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface)]">
             <div className="relative flex aspect-[16/9] items-center justify-center p-2 sm:p-4">
               <img
@@ -316,9 +324,9 @@ export function PublicProject() {
                         current === 0 ? sortedMedia.length - 1 : current - 1,
                       )
                     }
-                    className="absolute left-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-elevated)]/90 text-[var(--text-primary)] shadow-[var(--shadow-xs)] backdrop-blur-sm transition-colors hover:bg-[var(--surface-elevated)]"
+                    className="absolute left-2.5 top-1/2 flex h-10 w-10 -translate-y-1/2 touch-manipulation items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-elevated)]/92 text-[var(--text-primary)] shadow-[var(--shadow-xs)] backdrop-blur-sm transition-colors hover:bg-[var(--surface-elevated)] sm:left-3 sm:h-9 sm:w-9"
                   >
-                    <ChevronLeft size={16} />
+                    <ChevronLeft size={18} />
                   </button>
 
                   <button
@@ -329,9 +337,9 @@ export function PublicProject() {
                         current === sortedMedia.length - 1 ? 0 : current + 1,
                       )
                     }
-                    className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-elevated)]/90 text-[var(--text-primary)] shadow-[var(--shadow-xs)] backdrop-blur-sm transition-colors hover:bg-[var(--surface-elevated)]"
+                    className="absolute right-2.5 top-1/2 flex h-10 w-10 -translate-y-1/2 touch-manipulation items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-elevated)]/92 text-[var(--text-primary)] shadow-[var(--shadow-xs)] backdrop-blur-sm transition-colors hover:bg-[var(--surface-elevated)] sm:right-3 sm:h-9 sm:w-9"
                   >
-                    <ChevronRight size={16} />
+                    <ChevronRight size={18} />
                   </button>
                 </>
               )}

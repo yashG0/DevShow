@@ -57,7 +57,7 @@ export function Textarea({
             ? "border-[var(--danger)] focus:border-[var(--danger)] focus:ring-[var(--danger)]/20"
             : "border-[var(--border)] hover:border-[var(--border-strong)] focus:border-[var(--accent)] focus:ring-[var(--accent)]/20",
           "bg-[var(--surface-elevated)]",
-          "px-3.5 py-2.5 text-sm leading-6",
+          "px-3.5 py-2.5 text-base sm:text-sm leading-6",
           "text-[var(--text-primary)]",
           "placeholder:text-[var(--text-muted)]",
           "outline-none",

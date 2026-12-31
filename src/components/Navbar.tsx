@@ -260,9 +260,9 @@ export function Navbar() {
             aria-expanded={menuOpen}
             aria-controls="mobile-navigation"
             aria-label={menuOpen ? "Close menu" : "Open menu"}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] md:hidden"
+            className="inline-flex h-9 w-9 touch-manipulation items-center justify-center rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface-elevated)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] md:hidden"
           >
-            {menuOpen ? <X size={16} /> : <Menu size={16} />}
+            {menuOpen ? <X size={17} /> : <Menu size={17} />}
           </button>
         </div>
       </div>
@@ -271,9 +271,9 @@ export function Navbar() {
       {menuOpen && (
         <div
           id="mobile-navigation"
-          className="animate-fade-in border-t border-[var(--border)] bg-[var(--background)] md:hidden"
+          className="animate-fade-in max-h-[calc(100vh-3.5rem)] overflow-y-auto border-t border-[var(--border)] bg-[var(--background)] md:hidden"
         >
-          <div className="mx-auto max-w-6xl space-y-1 px-4 py-3 sm:px-6">
+          <div className="mx-auto max-w-6xl space-y-1 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
             {user && (
               <div className="mb-2 flex items-center gap-3 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5">
                 <Avatar
@@ -322,7 +322,7 @@ export function Navbar() {
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="flex w-full items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2.5 text-sm font-medium text-[var(--danger)] transition-colors hover:bg-[var(--danger-soft)]"
+                  className="flex min-h-11 w-full touch-manipulation items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2.5 text-sm font-medium text-[var(--danger)] transition-colors hover:bg-[var(--danger-soft)]"
                 >
                   <LogOut size={15} />
                   Log out
@@ -396,7 +396,7 @@ function MobileNavItem({
       end={end}
       className={({ isActive }) =>
         [
-          "flex items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2.5 text-sm font-medium transition-colors",
+          "flex min-h-11 touch-manipulation items-center gap-2.5 rounded-[var(--radius-md)] px-3 py-2.5 text-sm font-medium transition-colors",
           isActive
             ? "bg-[var(--surface)] text-[var(--text-primary)]"
             : "text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]",

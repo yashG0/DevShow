@@ -59,14 +59,14 @@ export function Input({
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy || undefined}
           className={[
-            "h-10 w-full rounded-[var(--radius-md)]",
+            "h-11 sm:h-10 w-full rounded-[var(--radius-md)]",
             "border",
             error
               ? "border-[var(--danger)] focus:border-[var(--danger)] focus:ring-[var(--danger)]/20"
               : "border-[var(--border)] hover:border-[var(--border-strong)] focus:border-[var(--accent)] focus:ring-[var(--accent)]/20",
             "bg-[var(--surface-elevated)]",
-            "px-3 text-sm text-[var(--text-primary)]",
-            isPassword ? "pr-10" : "",
+            "px-3 text-base sm:text-sm text-[var(--text-primary)]",
+            isPassword ? "pr-11 sm:pr-10" : "",
             "placeholder:text-[var(--text-muted)]",
             "outline-none",
             "transition-[border-color,box-shadow,background-color] duration-150",

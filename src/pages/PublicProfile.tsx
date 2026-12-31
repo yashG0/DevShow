@@ -218,70 +218,113 @@ export function PublicProfile() {
   );
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 lg:py-16">
+    <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-12 lg:px-8 lg:py-16">
       {/* Developer header */}
-      <header className="border-b border-[var(--border)] pb-10 sm:pb-12">
-        <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
-            <Avatar
-              name={profile.display_name}
-              src={profile.avatar_path}
-              size="xl"
-              rounded="xl"
-            />
+      <header className="border-b border-[var(--border)] pb-8 sm:pb-12">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 flex-1">
+            {/* Compact side-by-side avatar & name on mobile */}
+            <div className="flex items-center gap-4 sm:items-start sm:gap-5">
+              <Avatar
+                name={profile.display_name}
+                src={profile.avatar_path}
+                size="xl"
+                rounded="xl"
+                className="!h-16 !w-16 !text-lg sm:!h-20 sm:!w-20 sm:!text-xl"
+              />
 
-            <div className="min-w-0">
-              <h1 className="text-3xl font-semibold tracking-[-0.035em] text-[var(--text-primary)] sm:text-4xl">
-                {profile.display_name}
-              </h1>
+              <div className="min-w-0 flex-1">
+                <h1 className="truncate text-2xl font-semibold tracking-[-0.03em] text-[var(--text-primary)] sm:text-4xl">
+                  {profile.display_name}
+                </h1>
 
-              <p className="mt-1 font-mono text-sm text-[var(--text-muted)]">
-                @{profile.username}
-              </p>
-
-              {profile.bio && (
-                <p className="mt-4 max-w-2xl whitespace-pre-line text-[15px] leading-7 text-[var(--text-secondary)]">
-                  {profile.bio}
+                <p className="mt-0.5 truncate font-mono text-sm text-[var(--text-muted)]">
+                  @{profile.username}
                 </p>
-              )}
 
-              {(profile.github_url ||
-                profile.linkedin_url ||
-                profile.website_url) && (
-                <div className="mt-5 flex flex-wrap gap-2">
-                  {profile.github_url && (
-                    <SocialPill
-                      href={profile.github_url}
-                      label="GitHub"
-                      icon={<Code2 size={14} />}
-                    />
-                  )}
+                {/* Desktop bio & links */}
+                {profile.bio && (
+                  <p className="mt-4 hidden max-w-2xl whitespace-pre-line text-[15px] leading-7 text-[var(--text-secondary)] sm:block">
+                    {profile.bio}
+                  </p>
+                )}
 
-                  {profile.linkedin_url && (
-                    <SocialPill
-                      href={profile.linkedin_url}
-                      label="LinkedIn"
-                      icon={<Link2 size={14} />}
-                    />
-                  )}
+                {(profile.github_url ||
+                  profile.linkedin_url ||
+                  profile.website_url) && (
+                  <div className="mt-5 hidden flex-wrap gap-2 sm:flex">
+                    {profile.github_url && (
+                      <SocialPill
+                        href={profile.github_url}
+                        label="GitHub"
+                        icon={<Code2 size={14} />}
+                      />
+                    )}
 
-                  {profile.website_url && (
-                    <SocialPill
-                      href={profile.website_url}
-                      label={getDisplayHostname(profile.website_url)}
-                      icon={<Globe size={14} />}
-                    />
-                  )}
-                </div>
-              )}
+                    {profile.linkedin_url && (
+                      <SocialPill
+                        href={profile.linkedin_url}
+                        label="LinkedIn"
+                        icon={<Link2 size={14} />}
+                      />
+                    )}
+
+                    {profile.website_url && (
+                      <SocialPill
+                        href={profile.website_url}
+                        label={getDisplayHostname(profile.website_url)}
+                        icon={<Globe size={14} />}
+                      />
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
+
+            {/* Mobile bio & links */}
+            {profile.bio && (
+              <p className="mt-4 whitespace-pre-line text-[15px] leading-6 text-[var(--text-secondary)] sm:hidden">
+                {profile.bio}
+              </p>
+            )}
+
+            {(profile.github_url ||
+              profile.linkedin_url ||
+              profile.website_url) && (
+              <div className="mt-4 flex flex-wrap gap-2 sm:hidden">
+                {profile.github_url && (
+                  <SocialPill
+                    href={profile.github_url}
+                    label="GitHub"
+                    icon={<Code2 size={14} />}
+                  />
+                )}
+
+                {profile.linkedin_url && (
+                  <SocialPill
+                    href={profile.linkedin_url}
+                    label="LinkedIn"
+                    icon={<Link2 size={14} />}
+                  />
+                )}
+
+                {profile.website_url && (
+                  <SocialPill
+                    href={profile.website_url}
+                    label={getDisplayHostname(profile.website_url)}
+                    icon={<Globe size={14} />}
+                  />
+                )}
+              </div>
+            )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+          <div className="flex items-center gap-2 sm:shrink-0">
             <Button
               variant="secondary"
               size="sm"
               onClick={handleCopyLink}
+              className="flex-1 sm:flex-initial"
             >
               {copied ? (
                 <Check size={14} className="text-[var(--success)]" />
@@ -293,12 +336,13 @@ export function PublicProfile() {
 
             {isOwner && (
               <Button
-                variant="ghost"
+                variant="secondary"
                 size="sm"
                 onClick={() => navigate("/profile")}
+                className="flex-1 sm:flex-initial sm:border-transparent sm:bg-transparent sm:shadow-none sm:hover:bg-[var(--surface-hover)]"
               >
                 <Pencil size={13} />
-                Edit
+                Edit profile
               </Button>
             )}
           </div>
@@ -306,7 +350,7 @@ export function PublicProfile() {
       </header>
 
       {/* Projects */}
-      <section className="pt-10 sm:pt-12">
+      <section className="pt-8 sm:pt-12">
         <div className="flex items-end justify-between gap-4">
           <div>
             <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--text-muted)]">

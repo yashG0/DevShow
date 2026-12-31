@@ -73,9 +73,9 @@ export function Login() {
   }
 
   return (
-    <main className="flex min-h-[calc(100vh-3.5rem)] items-center justify-center px-5 py-12 sm:px-6">
+    <main className="flex min-h-[calc(100vh-3.5rem)] items-start justify-center px-4 pb-10 pt-8 sm:items-center sm:px-6 sm:py-12">
       <div className="w-full max-w-[400px]">
-        <div className="mb-7">
+        <div className="mb-6 sm:mb-7">
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--accent)]">
             Sign in
           </p>
@@ -89,7 +89,7 @@ export function Login() {
           </p>
         </div>
 
-        <div className="rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface-elevated)] p-6 shadow-[var(--shadow-sm)] sm:p-7">
+        <div className="rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface-elevated)] p-5 shadow-[var(--shadow-sm)] sm:p-7">
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <Input
               label="Email"

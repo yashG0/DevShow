@@ -137,7 +137,7 @@ export function ProjectDetail() {
       : null;
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
+    <main className="mx-auto max-w-5xl px-4 py-5 sm:px-6 sm:py-10 lg:px-8">
       <button
         type="button"
         onClick={() => navigate("/dashboard")}
@@ -190,12 +190,13 @@ export function ProjectDetail() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center lg:shrink-0">
             {publicUrl && (
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => navigate(publicUrl)}
+                className="col-span-2 border border-[var(--border)] sm:col-span-1 sm:border-transparent"
               >
                 Live page
                 <ArrowUpRight size={14} />
@@ -224,6 +225,7 @@ export function ProjectDetail() {
               variant="dangerGhost"
               size="sm"
               onClick={() => setConfirmDeleteOpen(true)}
+              className="col-span-2 sm:col-span-1"
             >
               <Trash2 size={14} />
               Delete

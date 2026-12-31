@@ -137,7 +137,7 @@ export function Profile() {
   }
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
+    <main className="mx-auto max-w-3xl px-4 py-5 sm:px-6 sm:py-10 lg:px-8">
       <button
         type="button"
         onClick={() => navigate("/dashboard")}

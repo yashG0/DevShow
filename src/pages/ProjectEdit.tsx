@@ -350,7 +350,7 @@ export function ProjectEdit() {
   }
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
+    <main className="mx-auto max-w-4xl px-4 py-5 sm:px-6 sm:py-10 lg:px-8">
       <button
         type="button"
         onClick={() => navigate(`/projects/${project.id}`)}
@@ -453,7 +453,7 @@ export function ProjectEdit() {
                   role="tab"
                   aria-selected={!mobilePreview}
                   onClick={() => setMobilePreview(false)}
-                  className={`rounded-[calc(var(--radius-md)-2px)] px-3 py-1.5 text-xs font-medium transition-colors ${
+                  className={`min-h-10 rounded-[calc(var(--radius-md)-2px)] px-3 py-2 text-xs font-medium transition-colors ${
                     !mobilePreview
                       ? "bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-[var(--shadow-xs)]"
                       : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
@@ -467,7 +467,7 @@ export function ProjectEdit() {
                   role="tab"
                   aria-selected={mobilePreview}
                   onClick={() => setMobilePreview(true)}
-                  className={`rounded-[calc(var(--radius-md)-2px)] px-3 py-1.5 text-xs font-medium transition-colors ${
+                  className={`min-h-10 rounded-[calc(var(--radius-md)-2px)] px-3 py-2 text-xs font-medium transition-colors ${
                     mobilePreview
                       ? "bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-[var(--shadow-xs)]"
                       : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
@@ -483,13 +483,13 @@ export function ProjectEdit() {
                     value={description}
                     onChange={(event) => setDescription(event.target.value)}
                     placeholder={MARKDOWN_PLACEHOLDER}
-                    rows={14}
-                    className="h-[380px] resize-none font-mono text-[13px] leading-6"
+                    rows={12}
+                    className="h-[260px] resize-none font-mono text-base leading-6 sm:h-[380px] sm:text-[13px]"
                   />
                 </div>
 
                 <div className={mobilePreview ? "block" : "hidden lg:block"}>
-                  <div className="h-[380px] overflow-y-auto rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
+                  <div className="h-[260px] overflow-y-auto rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-4 sm:h-[380px] sm:p-5">
                     <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
                       Live preview
                     </p>
@@ -528,7 +528,6 @@ export function ProjectEdit() {
                   onChange={(event) => setTechInput(event.target.value)}
                   onKeyDown={handleTechKeyDown}
                   placeholder="Python, React, PostgreSQL..."
-                  hint="Press Enter or comma to add multiple tags."
                 />
               </div>
 
@@ -536,12 +535,15 @@ export function ProjectEdit() {
                 type="button"
                 variant="secondary"
                 onClick={addTech}
-                className="mb-[22px] h-10 shrink-0"
+                className="h-11 shrink-0 sm:h-10"
               >
                 <Plus size={15} />
                 Add
               </Button>
             </div>
+            <p className="mt-1.5 text-xs text-[var(--text-muted)]">
+              Press Enter or comma to add multiple tags.
+            </p>
 
             {tech.length > 0 && (
               <div className="mt-4 flex flex-wrap gap-2">

@@ -113,7 +113,7 @@ export function Register() {
   }
 
   return (
-    <main className="flex min-h-[calc(100vh-3.5rem)] items-center justify-center px-5 py-10 sm:px-6 lg:py-14">
+    <main className="flex min-h-[calc(100vh-3.5rem)] items-start justify-center px-4 pb-10 pt-6 sm:items-center sm:px-6 sm:py-10 lg:py-14">
       <div className="grid w-full max-w-4xl items-center gap-10 lg:grid-cols-[0.85fr_1fr] lg:gap-14">
         {/* Compact context column */}
         <div className="hidden lg:block">
@@ -164,7 +164,7 @@ export function Register() {
             </p>
           </div>
 
-          <div className="rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface-elevated)] p-6 shadow-[var(--shadow-sm)] sm:p-7">
+          <div className="rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface-elevated)] p-5 shadow-[var(--shadow-sm)] sm:p-7">
             <div className="mb-5 hidden lg:block">
               <h2 className="text-lg font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
                 Create your workspace

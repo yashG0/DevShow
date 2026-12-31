@@ -131,7 +131,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {toasts.length > 0 && (
         <div
           aria-label="Notifications"
-          className="pointer-events-none fixed bottom-4 left-4 right-4 z-50 flex flex-col items-end gap-2 sm:bottom-5 sm:left-auto sm:right-5"
+          className="pointer-events-none fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 right-4 z-50 flex flex-col items-end gap-2 sm:bottom-5 sm:left-auto sm:right-5"
         >
           {toasts.map((toast) => (
             <div key={toast.id} className="pointer-events-auto w-full sm:w-auto">

@@ -25,9 +25,9 @@ const variantClasses: Record<ButtonVariant, string> = {
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
-  sm: "h-8 px-3 text-[13px]",
-  md: "h-9 px-4 text-sm",
-  lg: "h-11 px-5 text-sm sm:text-[15px]",
+  sm: "h-9 px-3 text-[13px] sm:h-8",
+  md: "h-10 px-4 text-sm sm:h-9",
+  lg: "h-12 px-5 text-[15px] sm:h-11",
 };
 
 export function Button({
@@ -48,6 +48,7 @@ export function Button({
         "font-medium tracking-[-0.005em]",
         "whitespace-nowrap",
         "select-none",
+        "touch-manipulation",
 
         "transition-[background-color,border-color,color,box-shadow,transform,opacity]",
         "duration-150",

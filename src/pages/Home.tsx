@@ -26,23 +26,23 @@ export function Home() {
   return (
     <main className="landing-editorial min-h-[calc(100vh-3.5rem)]">
       {/* Hero */}
-      <section className="mx-auto max-w-5xl px-5 pb-14 pt-14 sm:px-8 sm:pb-20 sm:pt-20 lg:pt-24">
+      <section className="mx-auto max-w-5xl px-4 pb-12 pt-9 sm:px-8 sm:pb-20 sm:pt-20 lg:pt-24">
         <header className="max-w-4xl">
-          <h1 className="landing-editorial-heading text-balance text-[2.25rem] leading-[1.1] tracking-[-0.025em] sm:text-[3.1rem] lg:text-[3.5rem]">
+          <h1 className="landing-editorial-heading text-balance text-[2rem] leading-[1.12] tracking-[-0.025em] sm:text-[3.1rem] lg:text-[3.5rem]">
             One link for your projects: screenshots, write-ups, demo and code.
           </h1>
 
-          <p className="mt-6 max-w-2xl text-pretty text-base leading-7 text-[var(--ed-secondary)] sm:text-[1.0625rem]">
+          <p className="mt-4 max-w-2xl text-pretty text-[15px] leading-6 text-[var(--ed-secondary)] sm:mt-6 sm:text-[1.0625rem] sm:leading-7">
             DevShow gives each project a single, readable page under your public
             profile so people can see what you built without chasing scattered
             links.
           </p>
 
-          <div className="mt-9">
+          <div className="mt-7 sm:mt-9">
             <button
               type="button"
               onClick={() => navigate(ctaDestination)}
-              className="inline-flex h-11 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--ed-accent)] px-6 text-[15px] font-medium text-[var(--ed-accent-fg)] transition-colors duration-150 hover:bg-[var(--ed-accent-hover)] focus-visible:outline-none"
+              className="inline-flex h-12 w-full touch-manipulation items-center justify-center rounded-[var(--radius-sm)] bg-[var(--ed-accent)] px-6 text-[15px] font-medium text-[var(--ed-accent-fg)] transition-colors duration-150 hover:bg-[var(--ed-accent-hover)] focus-visible:outline-none sm:h-11 sm:w-auto"
             >
               {ctaLabel}
             </button>
@@ -50,7 +50,7 @@ export function Home() {
         </header>
 
         {/* Real public profile screenshot */}
-        <figure className="mt-14 sm:mt-16">
+        <figure className="mt-10 sm:mt-16">
           <div className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--ed-border)] bg-[var(--ed-surface)]">
             {imageMissing ? (
               <div className="flex aspect-[16/9] w-full flex-col items-center justify-center px-6 py-12 text-center">
@@ -87,7 +87,7 @@ export function Home() {
 
       {/* What a profile holds */}
       <section className="border-t border-[var(--ed-border)]">
-        <div className="mx-auto max-w-5xl px-5 py-16 sm:px-8 sm:py-20">
+        <div className="mx-auto max-w-5xl px-4 py-12 sm:px-8 sm:py-20">
           <div className="grid gap-10 md:grid-cols-[0.8fr_1.2fr] md:gap-16">
             <div>
               <h2 className="landing-editorial-heading text-2xl leading-[1.2] tracking-[-0.02em] sm:text-[2rem]">
@@ -123,12 +123,12 @@ export function Home() {
 
       {/* Closing invitation */}
       <section className="border-t border-[var(--ed-border)]">
-        <div className="mx-auto flex max-w-5xl flex-col items-start justify-between gap-6 px-5 py-16 sm:flex-row sm:items-end sm:px-8 sm:py-20">
+        <div className="mx-auto flex max-w-5xl flex-col items-stretch justify-between gap-6 px-4 py-12 sm:flex-row sm:items-end sm:px-8 sm:py-20">
           <div className="max-w-lg">
             <h2 className="landing-editorial-heading text-2xl leading-[1.2] tracking-[-0.02em] sm:text-[2rem]">
               Ready when you are.
             </h2>
-            <p className="mt-3 text-[15px] leading-6 text-[var(--ed-secondary)]">
+            <p className="mt-2.5 text-[15px] leading-6 text-[var(--ed-secondary)] sm:mt-3">
               Set up your profile, add the projects you want to share, and keep
               one link up to date.
             </p>
@@ -137,7 +137,7 @@ export function Home() {
           <button
             type="button"
             onClick={() => navigate(ctaDestination)}
-            className="inline-flex h-11 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--ed-accent)] px-6 text-[15px] font-medium text-[var(--ed-accent-fg)] transition-colors duration-150 hover:bg-[var(--ed-accent-hover)] focus-visible:outline-none"
+            className="inline-flex h-12 w-full shrink-0 touch-manipulation items-center justify-center rounded-[var(--radius-sm)] bg-[var(--ed-accent)] px-6 text-[15px] font-medium text-[var(--ed-accent-fg)] transition-colors duration-150 hover:bg-[var(--ed-accent-hover)] focus-visible:outline-none sm:h-11 sm:w-auto"
           >
             {ctaLabel}
           </button>
