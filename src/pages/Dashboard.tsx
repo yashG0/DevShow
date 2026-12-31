@@ -1,7 +1,6 @@
 import {
   ArrowUpRight,
   Check,
-  Code2,
   Copy,
   ExternalLink,
   Eye,
@@ -60,20 +59,63 @@ export function Dashboard() {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
+
     async function loadProjects() {
       try {
         setLoading(true);
         setError("");
         const data = await getProjects();
+
+        if (cancelled) return;
         setProjects(data);
-      } catch (err) {
-        setError(getApiErrorMessage(err, "Unable to load your projects."));
-      } finally {
         setLoading(false);
+
+        const projectsMissingMedia = data.filter(
+          (project) => !project.media || project.media.length === 0,
+        );
+
+        if (projectsMissingMedia.length === 0) return;
+
+        // List endpoint may omit media; hydrate cover images from owner detail endpoint.
+        const detailResults = await Promise.allSettled(
+          projectsMissingMedia.map((project) =>
+            api
+              .get<Project>(`/api/projects/${project.id}`)
+              .then((res) => ({ id: project.id, media: res.data.media ?? [] })),
+          ),
+        );
+
+        if (cancelled) return;
+
+        const mediaById = new Map<number, Project["media"]>();
+        for (const result of detailResults) {
+          if (result.status === "fulfilled" && result.value.media.length > 0) {
+            mediaById.set(result.value.id, result.value.media);
+          }
+        }
+
+        if (mediaById.size > 0) {
+          setProjects((current) =>
+            current.map((project) => {
+              const hydratedMedia = mediaById.get(project.id);
+              return hydratedMedia ? { ...project, media: hydratedMedia } : project;
+            }),
+          );
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(getApiErrorMessage(err, "Unable to load your projects."));
+          setLoading(false);
+        }
       }
     }
 
     loadProjects();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const totalViews = useMemo(
@@ -589,29 +631,29 @@ function ProjectRow({
   const extraTechCount = project.tech.length - visibleTech.length;
   const updatedLabel = formatRelativeDate(project.updated_at);
 
+  const [failedImageSrc, setFailedImageSrc] = useState<string | null>(null);
+  const coverSrc = coverMedia ? getMediaUrl(coverMedia.path) : null;
+  const showCover = Boolean(coverSrc) && failedImageSrc !== coverSrc;
+
   return (
     <article className="group flex flex-col gap-4 p-4 transition-colors hover:bg-[var(--surface)]/70 sm:flex-row sm:items-start sm:p-5">
-      {/* Thumbnail */}
-      <button
-        type="button"
-        onClick={onOpen}
-        aria-label={`Open ${project.title}`}
-        className="relative aspect-[16/9] w-full shrink-0 overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] text-left transition-colors hover:border-[var(--border-strong)] sm:w-36"
-      >
-        {coverMedia ? (
+      {/* Thumbnail (only rendered when a project has media) */}
+      {showCover && coverSrc && (
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label={`Open ${project.title}`}
+          className="relative aspect-[16/9] w-full shrink-0 overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] text-left transition-colors hover:border-[var(--border-strong)] sm:w-40"
+        >
           <img
-            src={getMediaUrl(coverMedia.path)}
-            alt={coverMedia.alt || `${project.title} preview`}
+            src={coverSrc}
+            alt={coverMedia?.alt || `${project.title} preview`}
             loading="lazy"
+            onError={() => setFailedImageSrc(coverSrc)}
             className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
           />
-        ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-[var(--text-muted)]">
-            <Code2 size={18} strokeWidth={1.6} />
-            <span className="font-mono text-[10px]">No image</span>
-          </div>
-        )}
-      </button>
+        </button>
+      )}
 
       {/* Main details */}
       <div className="min-w-0 flex-1">
