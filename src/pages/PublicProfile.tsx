@@ -15,9 +15,11 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 import { Avatar } from "../components/ui/Avatar";
 import { Button } from "../components/ui/Button";
+import { SlowLoadingNotice } from "../components/ui/LoadingState";
 import { ProjectThumbnailPlaceholder } from "../components/ui/ProjectThumbnailPlaceholder";
-import { Spinner } from "../components/ui/Spinner";
+import { Skeleton } from "../components/ui/Skeleton";
 import { useToast } from "../components/ui/Toast";
+import { useSlowLoading } from "../hooks/useSlowLoading";
 import { api, getMediaUrl } from "../services/api";
 import { getApiErrorMessage } from "../services/errors";
 import {
@@ -67,6 +69,7 @@ export function PublicProfile() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const loadingStage = useSlowLoading(loading);
 
   useEffect(() => {
     async function loadProfile() {
@@ -134,9 +137,55 @@ export function PublicProfile() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[70vh] items-center justify-center">
-        <Spinner size="lg" />
-      </div>
+      <main
+        role="status"
+        aria-live="polite"
+        className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 lg:py-16"
+      >
+        <span className="sr-only">Loading developer profile...</span>
+
+        {loadingStage !== "normal" && (
+          <div className="mb-8 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5">
+            <SlowLoadingNotice stage={loadingStage} />
+          </div>
+        )}
+
+        <div className="flex flex-col gap-6 border-b border-[var(--border)] pb-10 sm:flex-row sm:items-start">
+          <Skeleton className="h-20 w-20 shrink-0 rounded-[var(--radius-lg)]" />
+          <div className="min-w-0 flex-1 space-y-3">
+            <Skeleton className="h-9 w-56" />
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="mt-4 h-4 w-full max-w-xl" />
+            <Skeleton className="h-4 w-4/5 max-w-lg" />
+            <div className="flex gap-2 pt-2">
+              <Skeleton className="h-8 w-24" />
+              <Skeleton className="h-8 w-24" />
+            </div>
+          </div>
+        </div>
+
+        <div className="pt-10">
+          <Skeleton className="h-6 w-32" />
+          <div className="mt-6 grid gap-5 sm:grid-cols-2">
+            {[0, 1].map((item) => (
+              <div
+                key={item}
+                className="overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface-elevated)]"
+              >
+                <Skeleton className="aspect-[16/9] w-full rounded-none" />
+                <div className="space-y-2.5 p-5">
+                  <Skeleton className="h-5 w-44" />
+                  <Skeleton className="h-4 w-full" />
+                  <div className="flex gap-1.5 pt-2">
+                    <Skeleton className="h-5 w-14" />
+                    <Skeleton className="h-5 w-16" />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </main>
     );
   }
 

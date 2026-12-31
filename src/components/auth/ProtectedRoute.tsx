@@ -1,22 +1,23 @@
-import { Navigate, Outlet } from "react-router-dom"
+import { Navigate, Outlet } from "react-router-dom";
 
-import { useAuth } from "../../auth/AuthProvider"
-import { Spinner } from "../ui/Spinner"
+import { useAuth } from "../../auth/AuthProvider";
+import { LoadingState } from "../ui/LoadingState";
 
 export function ProtectedRoute() {
-  const { user, loading } = useAuth()
+  const { user, loading } = useAuth();
 
   if (loading) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <Spinner size="lg" />
-      </div>
-    )
+      <LoadingState
+        label="Checking your session..."
+        minHeightClass="min-h-[65vh]"
+      />
+    );
   }
 
   if (!user) {
-    return <Navigate to="/login" replace />
+    return <Navigate to="/login" replace />;
   }
 
-  return <Outlet />
+  return <Outlet />;
 }

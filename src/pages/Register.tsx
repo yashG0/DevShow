@@ -5,7 +5,9 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
+import { SlowLoadingNotice } from "../components/ui/LoadingState";
 import { useToast } from "../components/ui/Toast";
+import { useSlowLoading } from "../hooks/useSlowLoading";
 import { getApiErrorMessage } from "../services/errors";
 import { getProfileDisplayPath } from "../utils/format";
 
@@ -31,6 +33,7 @@ export function Register() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const loadingStage = useSlowLoading(loading);
 
   useEffect(() => {
     document.title = "Create your workspace — DevShow";
@@ -256,9 +259,14 @@ export function Register() {
                   loading={loading}
                   className="w-full"
                 >
-                  Create workspace
+                  {loading ? "Creating workspace..." : "Create workspace"}
                   {!loading && <ArrowRight size={16} />}
                 </Button>
+
+                <SlowLoadingNotice
+                  stage={loadingStage}
+                  className="mt-3 text-center"
+                />
               </div>
             </form>
           </div>

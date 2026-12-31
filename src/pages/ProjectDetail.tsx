@@ -14,8 +14,8 @@ import { useAuth } from "../auth/AuthProvider";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
+import { LoadingState } from "../components/ui/LoadingState";
 import { MarkdownContent } from "../components/ui/MarkdownContent";
-import { Spinner } from "../components/ui/Spinner";
 import { useToast } from "../components/ui/Toast";
 import { api, getMediaUrl } from "../services/api";
 import { getApiErrorMessage } from "../services/errors";
@@ -102,11 +102,7 @@ export function ProjectDetail() {
   }
 
   if (loading) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <Spinner size="lg" />
-      </div>
-    );
+    return <LoadingState label="Loading project..." />;
   }
 
   if (!project) {

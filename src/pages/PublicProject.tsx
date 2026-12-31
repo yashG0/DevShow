@@ -13,9 +13,11 @@ import {
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { Button } from "../components/ui/Button";
+import { SlowLoadingNotice } from "../components/ui/LoadingState";
 import { MarkdownContent } from "../components/ui/MarkdownContent";
-import { Spinner } from "../components/ui/Spinner";
+import { Skeleton } from "../components/ui/Skeleton";
 import { useToast } from "../components/ui/Toast";
+import { useSlowLoading } from "../hooks/useSlowLoading";
 import { api, getMediaUrl } from "../services/api";
 import { getApiErrorMessage } from "../services/errors";
 import {
@@ -64,6 +66,7 @@ export function PublicProject() {
   const [selectedMediaIndex, setSelectedMediaIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
+  const loadingStage = useSlowLoading(loading);
 
   useEffect(() => {
     async function loadProject() {
@@ -142,9 +145,35 @@ export function PublicProject() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[70vh] items-center justify-center">
-        <Spinner size="lg" />
-      </div>
+      <main
+        role="status"
+        aria-live="polite"
+        className="mx-auto max-w-5xl px-4 py-7 sm:px-6 sm:py-10 lg:px-8 lg:py-14"
+      >
+        <span className="sr-only">Loading project...</span>
+
+        {loadingStage !== "normal" && (
+          <div className="mb-6 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5">
+            <SlowLoadingNotice stage={loadingStage} />
+          </div>
+        )}
+
+        <Skeleton className="h-4 w-32" />
+
+        <div className="mt-6 space-y-3 border-b border-[var(--border)] pb-8">
+          <Skeleton className="h-10 w-72 max-w-full" />
+          <Skeleton className="h-5 w-full max-w-xl" />
+          <Skeleton className="h-4 w-40" />
+        </div>
+
+        <Skeleton className="mt-8 aspect-[16/9] w-full rounded-[var(--radius-xl)]" />
+
+        <div className="mt-10 space-y-3">
+          <Skeleton className="h-4 w-full max-w-2xl" />
+          <Skeleton className="h-4 w-5/6 max-w-xl" />
+          <Skeleton className="h-4 w-2/3 max-w-lg" />
+        </div>
+      </main>
     );
   }
 

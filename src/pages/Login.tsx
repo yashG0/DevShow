@@ -5,7 +5,9 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
+import { SlowLoadingNotice } from "../components/ui/LoadingState";
 import { useToast } from "../components/ui/Toast";
+import { useSlowLoading } from "../hooks/useSlowLoading";
 import { getApiErrorMessage } from "../services/errors";
 
 export function Login() {
@@ -17,6 +19,7 @@ export function Login() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const loadingStage = useSlowLoading(loading);
   const [fieldErrors, setFieldErrors] = useState<{
     email?: string;
     password?: string;
@@ -134,9 +137,14 @@ export function Login() {
                 loading={loading}
                 className="w-full"
               >
-                Sign in
+                {loading ? "Signing in..." : "Sign in"}
                 {!loading && <ArrowRight size={16} />}
               </Button>
+
+              <SlowLoadingNotice
+                stage={loadingStage}
+                className="mt-3 text-center"
+              />
             </div>
           </form>
         </div>

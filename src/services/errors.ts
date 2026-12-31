@@ -23,11 +23,19 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
       .join(", ");
   }
 
-  if (error.response?.status === 401) {
+  if (error.code === "ECONNABORTED") {
+    return "The server took too long to respond. Please try again in a moment.";
+  }
+
+  if (!error.response) {
+    return "Unable to reach the server. Check your connection and try again.";
+  }
+
+  if (error.response.status === 401) {
     return "Invalid email or password.";
   }
 
-  if (error.response?.status === 409) {
+  if (error.response.status === 409) {
     return "This email or username is already in use.";
   }
 

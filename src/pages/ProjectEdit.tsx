@@ -22,6 +22,7 @@ import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 import { Input } from "../components/ui/Input";
+import { LoadingState } from "../components/ui/LoadingState";
 import { MarkdownContent } from "../components/ui/MarkdownContent";
 import { Spinner } from "../components/ui/Spinner";
 import { Textarea } from "../components/ui/Textarea";
@@ -323,11 +324,7 @@ export function ProjectEdit() {
   }
 
   if (loading) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <Spinner size="lg" />
-      </div>
-    );
+    return <LoadingState label="Loading project editor..." />;
   }
 
   if (!project) {

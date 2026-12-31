@@ -20,9 +20,11 @@ import { Avatar } from "../components/ui/Avatar";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
+import { SlowLoadingNotice } from "../components/ui/LoadingState";
 import { ProjectThumbnailPlaceholder } from "../components/ui/ProjectThumbnailPlaceholder";
-import { Spinner } from "../components/ui/Spinner";
+import { Skeleton } from "../components/ui/Skeleton";
 import { useToast } from "../components/ui/Toast";
+import { useSlowLoading } from "../hooks/useSlowLoading";
 import { api, getMediaUrl } from "../services/api";
 import { getApiErrorMessage } from "../services/errors";
 import {
@@ -47,6 +49,7 @@ export function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [copiedLink, setCopiedLink] = useState(false);
+  const loadingStage = useSlowLoading(loading);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -485,8 +488,41 @@ export function Dashboard() {
 
         {/* Loading state */}
         {loading && (
-          <div className="mt-6 flex min-h-56 items-center justify-center rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-elevated)]">
-            <Spinner size="lg" />
+          <div className="mt-6 space-y-3" role="status" aria-live="polite">
+            <span className="sr-only">Loading your projects...</span>
+
+            {loadingStage !== "normal" && (
+              <div className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5">
+                <SlowLoadingNotice stage={loadingStage} />
+              </div>
+            )}
+
+            <div className="divide-y divide-[var(--border)] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface-elevated)]">
+              {[0, 1, 2].map((item) => (
+                <div
+                  key={item}
+                  className="flex flex-col gap-4 p-4 sm:flex-row sm:items-start sm:p-5"
+                >
+                  <Skeleton className="aspect-[16/9] w-full shrink-0 sm:w-40" />
+                  <div className="min-w-0 flex-1 space-y-2.5 py-0.5">
+                    <div className="flex items-center gap-2">
+                      <Skeleton className="h-5 w-44" />
+                      <Skeleton className="h-5 w-16 rounded-full" />
+                    </div>
+                    <Skeleton className="h-4 w-3/4" />
+                    <div className="flex gap-1.5 pt-1">
+                      <Skeleton className="h-5 w-14" />
+                      <Skeleton className="h-5 w-16" />
+                      <Skeleton className="h-5 w-12" />
+                    </div>
+                  </div>
+                  <div className="flex gap-2 sm:shrink-0">
+                    <Skeleton className="h-8 w-16" />
+                    <Skeleton className="h-8 w-16" />
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         )}
 
