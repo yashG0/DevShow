@@ -5,11 +5,13 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
+import { useToast } from "../components/ui/Toast";
 import { getApiErrorMessage } from "../services/errors";
 
 export function Login() {
   const { user, login } = useAuth();
   const navigate = useNavigate();
+  const { showToast } = useToast();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -53,6 +55,11 @@ export function Login() {
       await login({
         email: email.trim(),
         password,
+      });
+      showToast({
+        variant: "success",
+        title: "Signed in",
+        message: "Welcome back to DevShow.",
       });
       navigate("/dashboard", { replace: true });
     } catch (err) {

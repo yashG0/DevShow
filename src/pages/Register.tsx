@@ -5,6 +5,7 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
+import { useToast } from "../components/ui/Toast";
 import { getApiErrorMessage } from "../services/errors";
 import { getProfileDisplayPath } from "../utils/format";
 
@@ -19,6 +20,7 @@ type FieldErrors = {
 export function Register() {
   const { user, register } = useAuth();
   const navigate = useNavigate();
+  const { showToast } = useToast();
 
   const [displayName, setDisplayName] = useState("");
   const [username, setUsername] = useState("");
@@ -91,6 +93,11 @@ export function Register() {
         username: cleanUsername,
         email: email.trim(),
         password,
+      });
+      showToast({
+        variant: "success",
+        title: "Workspace created",
+        message: `Welcome to DevShow, ${displayName.trim()}.`,
       });
       navigate("/dashboard", { replace: true });
     } catch (err) {

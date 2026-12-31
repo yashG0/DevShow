@@ -17,11 +17,13 @@ import { useAuth } from "../auth/AuthProvider";
 import { ThemeSwitcher } from "./ThemeSwitcher";
 import { Avatar } from "./ui/Avatar";
 import { Button } from "./ui/Button";
+import { useToast } from "./ui/Toast";
 
 export function Navbar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const { showToast } = useToast();
 
   const [openMenuPath, setOpenMenuPath] = useState<string | null>(null);
   const [openAccountPath, setOpenAccountPath] = useState<string | null>(null);
@@ -82,6 +84,11 @@ export function Navbar() {
     setMenuOpen(false);
     setAccountOpen(false);
     logout();
+    showToast({
+      variant: "info",
+      title: "Signed out",
+      message: "You've been logged out of your workspace.",
+    });
     navigate("/", { replace: true });
   }
 
