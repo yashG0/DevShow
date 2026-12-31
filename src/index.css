@@ -684,3 +684,49 @@
 .animate-fade-in {
     animation: fade-in 160ms ease-out;
 }
+
+/* ─────────────────────────────────────────────
+   Editorial Landing Page (Scoped)
+   ───────────────────────────────────────────── */
+
+.landing-editorial {
+    --ed-bg: #f6f4ef;
+    --ed-surface: #fcfbf8;
+    --ed-text: #191816;
+    --ed-secondary: #524e47;
+    --ed-muted: #6e6960;
+    --ed-border: #dcd7ce;
+    --ed-border-strong: #c4bdb2;
+    --ed-accent: #285243;
+    --ed-accent-hover: #1f4236;
+    --ed-accent-fg: #f7f6f2;
+    --ed-serif: "Newsreader", "Iowan Old Style", Georgia, "Times New Roman", serif;
+
+    background-color: var(--ed-bg);
+    color: var(--ed-text);
+}
+
+[data-mode="dark"] .landing-editorial {
+    --ed-bg: #131513;
+    --ed-surface: #1b1e1b;
+    --ed-text: #efede7;
+    --ed-secondary: #b9b5aa;
+    --ed-muted: #938e83;
+    --ed-border: #2c312c;
+    --ed-border-strong: #3f463f;
+    --ed-accent: #78b099;
+    --ed-accent-hover: #8cc2ac;
+    --ed-accent-fg: #101915;
+}
+
+.landing-editorial-heading {
+    font-family: var(--ed-serif);
+    font-optical-sizing: auto;
+    color: var(--ed-text);
+    font-weight: 450;
+}
+
+.landing-editorial :focus-visible {
+    outline: 2px solid var(--ed-accent);
+    outline-offset: 3px;
+}
